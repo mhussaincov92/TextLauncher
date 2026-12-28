@@ -87,10 +87,18 @@ public final class FirstRunSetupActivity extends Activity {
 
     private boolean homeSelected() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            RoleManager manager = getSystemService(RoleManager.class);
-            return manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)
-                    && manager.isRoleHeld(RoleManager.ROLE_HOME);
+            try {
+                RoleManager manager = getSystemService(RoleManager.class);
+                if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)
+                        && manager.isRoleHeld(RoleManager.ROLE_HOME)) {
+                    return true;
+                }
+            } catch (RuntimeException ignored) {
+                // Some vendor Android builds expose the system resolver but
+                // have incomplete Home-role support. Check the resolved Home app below.
+            }
         }
+
         Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
         ResolveInfo info = getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
         return info != null && info.activityInfo != null
@@ -171,6 +179,9 @@ public final class FirstRunSetupActivity extends Activity {
             case PIN:
                 title(content, R.string.setup_pin_title);
                 body(content, R.string.setup_pin_body);
+                if (preferences.isParentPinConfigured()) {
+                    body(content, R.string.setup_pin_already_created);
+                }
                 pinField = input(controls, R.string.setup_pin_new,
                         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
                 pinConfirmField = input(controls, R.string.setup_pin_confirm,
@@ -374,6 +385,12 @@ public final class FirstRunSetupActivity extends Activity {
         } else if (step == PIN) {
             String pin = pinField == null ? "" : pinField.getText().toString();
             String confirm = pinConfirmField == null ? "" : pinConfirmField.getText().toString();
+            if (preferences.isParentPinConfigured() && pin.isEmpty() && confirm.isEmpty()) {
+                // Going back to this page must not force a parent to create a new PIN.
+                preferences.setSetupStep(APPS);
+                renderStep(APPS);
+                return;
+            }
             if (!pin.matches("[0-9]{6,12}")) {
                 if (pinField != null) pinField.setError(getString(R.string.pin_must_be_six_digits));
                 return;

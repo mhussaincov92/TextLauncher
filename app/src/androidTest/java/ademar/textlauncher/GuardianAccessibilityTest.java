@@ -147,6 +147,10 @@ public final class GuardianAccessibilityTest {
             onView(withText(R.string.setup_next)).perform(click());
 
             onView(withText(R.string.setup_apps_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_back)).perform(click());
+            onView(withText(R.string.setup_pin_already_created)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withText(R.string.setup_apps_title)).check(matches(isDisplayed()));
             onView(withText(R.string.setup_save_apps)).perform(click());
 
             onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
