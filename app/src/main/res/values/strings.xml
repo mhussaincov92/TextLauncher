@@ -1,4 +1,5 @@
 <resources>
-    <string name="app_name">Text Launcher</string>
-    <string name="filter">Filter apps</string>
+    <string name="app_name">Little Guardian</string>
+    <string name="filter">Find an app</string>
+    <string name="device_admin_description">Allows Little Guardian to enforce parent-approved child mode when enabled by the parent.</string>
 </resources>

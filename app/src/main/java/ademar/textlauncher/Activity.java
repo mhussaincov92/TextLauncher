@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
@@ -42,7 +43,6 @@ public final class Activity extends android.app.Activity implements
         View.OnClickListener {
 
     private final Adapter adapter = new Adapter();
-
     private EditText filter;
     private ImageView clear;
     private BroadcastReceiver broadcastReceiver;
@@ -51,17 +51,14 @@ public final class Activity extends android.app.Activity implements
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity);
-
         update();
 
         ListView list = findViewById(R.id.list);
         filter = findViewById(R.id.filter);
         clear = findViewById(R.id.clear_filter);
-
         list.setAdapter(adapter);
         list.setOnItemClickListener(this);
         list.setOnItemLongClickListener(this);
-
         filter.addTextChangedListener(this);
         filter.setOnEditorActionListener(this);
         clear.setOnClickListener(this);
@@ -79,13 +76,19 @@ public final class Activity extends android.app.Activity implements
             }
         };
 
-        registerReceiver(broadcastReceiver, intentFilter);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(broadcastReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(broadcastReceiver, intentFilter);
+        }
     }
 
     @Override
     protected void onDestroy() {
+        if (broadcastReceiver != null) {
+            unregisterReceiver(broadcastReceiver);
+        }
         super.onDestroy();
-        unregisterReceiver(broadcastReceiver);
     }
 
     @Override
@@ -98,11 +101,11 @@ public final class Activity extends android.app.Activity implements
     }
 
     @Override
-    public void beforeTextChanged(CharSequence charSequence, int start, int count, int after) {
+    public void beforeTextChanged(CharSequence s, int start, int count, int after) {
     }
 
     @Override
-    public void onTextChanged(CharSequence charSequence, int start, int before, int count) {
+    public void onTextChanged(CharSequence s, int start, int before, int count) {
     }
 
     @Override
@@ -119,7 +122,7 @@ public final class Activity extends android.app.Activity implements
     }
 
     @Override
-    public void onItemClick(AdapterView<?> adapterView, View view, int index, long id) {
+    public void onItemClick(AdapterView<?> parent, View view, int index, long id) {
         hideKeyboard();
         try {
             startActivity(getPackageManager().getLaunchIntentForPackage(adapter.getItem(index).packageName));
@@ -129,10 +132,9 @@ public final class Activity extends android.app.Activity implements
     }
 
     @Override
-    public boolean onItemLongClick(AdapterView<?> adapterView, View view, int index, long id) {
+    public boolean onItemLongClick(AdapterView<?> parent, View view, int index, long id) {
         hideKeyboard();
-        Intent intent = new Intent();
-        intent.setAction(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
         intent.setData(Uri.fromParts("package", adapter.getItem(index).packageName, null));
         try {
             startActivity(intent);
@@ -143,14 +145,14 @@ public final class Activity extends android.app.Activity implements
     }
 
     @Override
-    public boolean onEditorAction(TextView textView, int actionId, KeyEvent keyEvent) {
+    public boolean onEditorAction(TextView textView, int actionId, KeyEvent event) {
         return actionId == IME_ACTION_SEARCH && hideKeyboard();
     }
 
     private boolean hideKeyboard() {
-        InputMethodManager inputMethodManager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (inputMethodManager != null && filter != null) {
-            inputMethodManager.hideSoftInputFromWindow(filter.getWindowToken(), 0);
+        InputMethodManager manager = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null && filter != null) {
+            manager.hideSoftInputFromWindow(filter.getWindowToken(), 0);
             return true;
         }
         return false;
@@ -165,23 +167,18 @@ public final class Activity extends android.app.Activity implements
 
     private void update() {
         clearSearch();
-
         PackageManager packageManager = getPackageManager();
         Intent intent = new Intent(ACTION_MAIN, null);
         intent.addCategory(CATEGORY_LAUNCHER);
         List<ResolveInfo> availableActivities = packageManager.queryIntentActivities(intent, 0);
         ArrayList<Model> models = new ArrayList<>();
         long id = 0;
-        for (ResolveInfo resolveInfo : availableActivities) {
-            if ("ademar.textlauncher".equalsIgnoreCase(resolveInfo.activityInfo.packageName)) continue;
-            models.add(new Model(
-                    ++id,
-                    resolveInfo.loadLabel(packageManager).toString(),
-                    resolveInfo.activityInfo.packageName
-            ));
+        for (ResolveInfo info : availableActivities) {
+            // The fork has a new application id so it can coexist with upstream.
+            if (getPackageName().equalsIgnoreCase(info.activityInfo.packageName)) continue;
+            models.add(new Model(++id, info.loadLabel(packageManager).toString(), info.activityInfo.packageName));
         }
         Collections.sort(models, this);
         adapter.update(models);
     }
-
 }
