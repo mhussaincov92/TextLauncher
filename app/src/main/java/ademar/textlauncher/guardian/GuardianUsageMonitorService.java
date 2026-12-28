@@ -78,11 +78,18 @@ public final class GuardianUsageMonitorService extends Service {
             return;
         }
 
+        if (!preferences.isDailyTimeLimitEnabled()) {
+            // No daily app timer is active, so there is no reason to keep a
+            // foreground service and periodic usage checks resident.
+            devicePolicy.setApprovedAppsSuspended(preferences.getApprovedAppPackages(), false);
+            stopForeground(true);
+            stopSelf();
+            return;
+        }
+
         boolean shouldSuspend = false;
         String message;
-        if (!preferences.isDailyTimeLimitEnabled()) {
-            message = getString(R.string.monitor_notification_active);
-        } else if (!usageReader.hasUsageAccess()) {
+        if (!usageReader.hasUsageAccess()) {
             shouldSuspend = true;
             message = getString(R.string.monitor_notification_usage_access_missing);
         } else {

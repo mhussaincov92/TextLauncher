@@ -8,32 +8,21 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
+/** Small text-only app list with a precomputed filtered view for cheap row access. */
 public final class Adapter extends BaseAdapter {
-
-    private final ArrayList<Model> models = new ArrayList<>();
-
-    private boolean[] enabled = new boolean[0];
-    private boolean filtered;
+    private final ArrayList<Model> allModels = new ArrayList<>();
+    private final ArrayList<Model> visibleModels = new ArrayList<>();
 
     @Override
     public int getCount() {
-        if (filtered) {
-            int count = 0;
-            for (boolean item : enabled) {
-                if (item) {
-                    count++;
-                }
-            }
-            return count;
-        } else {
-            return models.size();
-        }
+        return visibleModels.size();
     }
 
     @Override
     public Model getItem(int index) {
-        return models.get(getRealIndex(index));
+        return visibleModels.get(index);
     }
 
     @Override
@@ -52,45 +41,25 @@ public final class Adapter extends BaseAdapter {
     }
 
     void update(List<Model> models) {
-        this.models.clear();
-        this.models.addAll(models);
-        enabled = new boolean[models.size()];
-        filtered = false;
+        allModels.clear();
+        allModels.addAll(models);
+        visibleModels.clear();
+        visibleModels.addAll(allModels);
         notifyDataSetChanged();
     }
 
     void filter(String query) {
-        int size = enabled.length;
-        if (query.isEmpty()) {
-            filtered = false;
+        visibleModels.clear();
+        if (query == null || query.trim().isEmpty()) {
+            visibleModels.addAll(allModels);
         } else {
-            filtered = true;
-            Model model;
-            query = query.toLowerCase();
-            for (int i = 0; i < size; i++) {
-                model = models.get(i);
-                enabled[i] = model.labelSearch.contains(query);
+            String normalizedQuery = query.toLowerCase(Locale.ROOT);
+            for (Model model : allModels) {
+                if (model.labelSearch.contains(normalizedQuery)) {
+                    visibleModels.add(model);
+                }
             }
         }
         notifyDataSetChanged();
     }
-
-    private int getRealIndex(int index) {
-        if (!filtered) {
-            return index;
-        }
-        int virtualIndex = -1;
-        int realIndex = -1;
-        for (Boolean item : enabled) {
-            if (item) {
-                virtualIndex++;
-            }
-            realIndex++;
-            if (virtualIndex == index) {
-                break;
-            }
-        }
-        return realIndex;
-    }
-
 }

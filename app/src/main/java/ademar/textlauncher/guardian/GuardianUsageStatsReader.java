@@ -8,15 +8,24 @@ import android.os.Build;
 import android.os.Process;
 
 import java.util.Calendar;
+import java.util.HashSet;
 import java.util.Set;
 
-/** Reads only foreground usage for parent-approved application packages. */
+/** Reads foreground usage for approved applications using an incremental event cursor. */
 public final class GuardianUsageStatsReader {
     private static final long LOOKBACK_MILLIS = 24L * 60L * 60L * 1000L;
 
     private final Context context;
     private final AppOpsManager appOps;
     private final UsageStatsManager usageStatsManager;
+
+    // The monitor and the launcher each own a reader. Each reader replays history
+    // only when the local day or the relevant allowlists change.
+    private long trackedDayStartMillis = -1L;
+    private long lastQueryEndMillis = -1L;
+    private Set<String> trackedApprovedPackages = new HashSet<>();
+    private Set<String> trackedProtectedPackages = new HashSet<>();
+    private UsageEventAccumulator accumulator;
 
     public GuardianUsageStatsReader(Context context) {
         this.context = context.getApplicationContext();
@@ -42,14 +51,21 @@ public final class GuardianUsageStatsReader {
     }
 
     /**
-     * Returns milliseconds used today by approved apps, including the current
+     * Returns today's milliseconds used by approved apps, including the current
      * foreground session, or -1 when Usage Access is unavailable.
+     *
+     * The first query of a day rebuilds foreground state from the previous day
+     * so an app that remained open across midnight is counted correctly. Later
+     * calls query only events since the last successful query (the end time is
+     * exclusive in UsageStatsManager), rather than rescanning that whole range.
      */
-    public long getApprovedAppUsageMillisToday(Set<String> approvedPackages) {
+    public synchronized long getApprovedAppUsageMillisToday(Set<String> approvedPackages) {
         if (!hasUsageAccess() || usageStatsManager == null) {
+            resetTracking();
             return -1L;
         }
         if (approvedPackages == null || approvedPackages.isEmpty()) {
+            resetTracking();
             return 0L;
         }
 
@@ -60,28 +76,56 @@ public final class GuardianUsageStatsReader {
         start.set(Calendar.MILLISECOND, 0);
         long dayStart = start.getTimeInMillis();
         long now = System.currentTimeMillis();
-        long queryStart = Math.max(0L, dayStart - LOOKBACK_MILLIS);
 
-        UsageEvents events;
+        Set<String> approvedSnapshot = new HashSet<>(approvedPackages);
+        Set<String> protectedSnapshot =
+                GuardianProtectedServicePackages.getProtectedPackages(context);
+
+        boolean rebuild = accumulator == null
+                || trackedDayStartMillis != dayStart
+                || !trackedApprovedPackages.equals(approvedSnapshot)
+                || !trackedProtectedPackages.equals(protectedSnapshot)
+                || lastQueryEndMillis > now;
+
+        long queryStart;
+        if (rebuild) {
+            accumulator = new UsageEventAccumulator(
+                    dayStart,
+                    approvedSnapshot,
+                    protectedSnapshot
+            );
+            trackedDayStartMillis = dayStart;
+            trackedApprovedPackages = approvedSnapshot;
+            trackedProtectedPackages = new HashSet<>(protectedSnapshot);
+            queryStart = Math.max(0L, dayStart - LOOKBACK_MILLIS);
+            lastQueryEndMillis = -1L;
+        } else {
+            queryStart = lastQueryEndMillis;
+        }
+
+        // There is no new interval to query yet. Keep the in-memory foreground
+        // session and return a fresh duration without adding it twice.
+        if (now <= queryStart) {
+            return accumulator.getTotalMillisAt(now);
+        }
+
+        final UsageEvents events;
         try {
+            // beginTime is inclusive and endTime is exclusive. Using the last
+            // end as the next begin avoids replaying already-accounted events.
             events = usageStatsManager.queryEvents(queryStart, now);
         } catch (SecurityException exception) {
+            resetTracking();
             return -1L;
         }
         if (events == null) {
+            resetTracking();
             return -1L;
         }
 
-        Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
         UsageEvents.Event event = new UsageEvents.Event();
-        String foregroundPackage = null;
-        long foregroundStart = 0L;
-        long total = 0L;
-
         while (events.hasNextEvent()) {
             events.getNextEvent(event);
-            String packageName = event.getPackageName();
-            long timestamp = event.getTimeStamp();
             int eventType = event.getEventType();
 
             boolean resumed = eventType == UsageEvents.Event.MOVE_TO_FOREGROUND;
@@ -91,43 +135,25 @@ public final class GuardianUsageStatsReader {
                 paused = paused || eventType == UsageEvents.Event.ACTIVITY_PAUSED;
             }
 
-            if (resumed) {
-                total = addSession(total, foregroundPackage, foregroundStart,
-                        timestamp, dayStart, approvedPackages);
-                foregroundPackage = GuardianAppPolicy.isSelectableApp(packageName)
-                        && !protectedServices.contains(packageName)
-                        && approvedPackages.contains(packageName) ? packageName : null;
-                foregroundStart = timestamp;
-            } else if (paused && packageName != null && packageName.equals(foregroundPackage)) {
-                total = addSession(total, foregroundPackage, foregroundStart,
-                        timestamp, dayStart, approvedPackages);
-                foregroundPackage = null;
-                foregroundStart = 0L;
+            if (resumed || paused) {
+                accumulator.accept(
+                        event.getPackageName(),
+                        event.getTimeStamp(),
+                        resumed,
+                        paused
+                );
             }
         }
 
-        total = addSession(total, foregroundPackage, foregroundStart,
-                now, dayStart, approvedPackages);
-        return total;
+        lastQueryEndMillis = now;
+        return accumulator.getTotalMillisAt(now);
     }
 
-    private static long addSession(
-            long total,
-            String packageName,
-            long sessionStart,
-            long sessionEnd,
-            long dayStart,
-            Set<String> approvedPackages
-    ) {
-        if (packageName == null || !approvedPackages.contains(packageName)) {
-            return total;
-        }
-        long overlapStart = Math.max(sessionStart, dayStart);
-        long overlapEnd = Math.max(overlapStart, sessionEnd);
-        long duration = overlapEnd - overlapStart;
-        if (Long.MAX_VALUE - total < duration) {
-            return Long.MAX_VALUE;
-        }
-        return total + duration;
+    private void resetTracking() {
+        trackedDayStartMillis = -1L;
+        lastQueryEndMillis = -1L;
+        trackedApprovedPackages = new HashSet<>();
+        trackedProtectedPackages = new HashSet<>();
+        accumulator = null;
     }
 }

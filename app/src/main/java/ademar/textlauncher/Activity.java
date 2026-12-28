@@ -104,6 +104,7 @@ public final class Activity extends android.app.Activity implements
         broadcastReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
+                GuardianProtectedServicePackages.invalidateCache();
                 refreshAvailableApps();
             }
         };
@@ -124,7 +125,11 @@ public final class Activity extends android.app.Activity implements
         if (!parentMode && guardianPreferences != null
                 && guardianPreferences.isChildModeEnabled() && devicePolicy.isDeviceOwner()) {
             if (devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {
-                GuardianUsageMonitorService.start(this);
+                if (guardianPreferences.isDailyTimeLimitEnabled()) {
+                    GuardianUsageMonitorService.start(this);
+                } else {
+                    GuardianUsageMonitorService.stop(this);
+                }
                 devicePolicy.startLockTaskIfPermitted(this);
             }
         }

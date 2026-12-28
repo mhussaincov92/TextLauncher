@@ -29,6 +29,14 @@ The original launcher is installed as 'ademar.textlauncher'. This fork builds as
 
 Run './gradlew testDebugUnitTest assembleDebug'. The installable debug APK is written to 'app/build/outputs/apk/debug/app-debug.apk'. GitHub Actions also publishes it as an artifact.
 
+## Performance on the Unisoc Android 12 tablet
+
+The app is intentionally text-first: no remote content, analytics SDK, animated backgrounds or icon-heavy launcher grid. The usage monitor now processes new UsageStats events incrementally after its initial daily history check, caches installed speech/accessibility provider packages briefly, and stops its foreground service when the combined daily app timer is disabled. The app list keeps a precomputed visible list so row access does not repeatedly scan the full list.
+
+These changes reduce Little Guardian's own avoidable work. They cannot repair slow firmware, a busy Android system or weak storage/CPU in the tablet. Performance claims still require measurements on the actual Unisoc device, especially memory use, startup-to-first-focus time, TalkBack speech latency and idle battery drain.
+
+See docs/PERFORMANCE-PLAN.md for the measurement plan.
+
 ## Accessibility and speech
 
 Accessibility is a release requirement. The child launcher has an explicit Parent controls button, labelled search and app-list controls, a scrollable parent screen, and Android settings shortcuts for Accessibility and Text-to-speech. Child-mode Device Owner policy clears the accessibility-service allowlist restriction so TalkBack, SandFly and other chosen services remain permitted. Installed Android TTS engines and accessibility-service packages are also discovered at runtime and excluded from app approval, usage accounting and app-suspension requests.
