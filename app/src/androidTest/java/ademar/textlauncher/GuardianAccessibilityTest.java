@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.speech.tts.TextToSpeech;
+import android.view.KeyEvent;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
@@ -28,6 +29,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.action.ViewActions.pressBack;
+import static androidx.test.espresso.action.ViewActions.pressKey;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasContentDescription;
@@ -35,6 +37,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.hasHint;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
+import static androidx.test.espresso.matcher.ViewMatchers.isFocused;
 import static androidx.test.espresso.matcher.ViewMatchers.doesNotExist;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -73,6 +76,19 @@ public final class GuardianAccessibilityTest {
             )));
             onView(withId(R.id.list)).check(matches(hasContentDescription()));
             onView(withId(R.id.clear_filter)).check(matches(hasContentDescription()));
+        }
+    }
+
+    @Test
+    public void keyboardTabAndEnterReachParentControls() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.filter))
+                    .perform(click(), pressKey(KeyEvent.KEYCODE_TAB));
+            onView(withId(R.id.open_parent_controls)).check(matches(isFocused()));
+            onView(withId(R.id.open_parent_controls)).perform(pressKey(KeyEvent.KEYCODE_ENTER));
+            onView(withHint(R.string.parent_pin)).check(matches(isDisplayed()));
         }
     }
 
