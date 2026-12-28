@@ -395,7 +395,7 @@ public final class GuardianPreferences {
                 if (name != null && !name.trim().isEmpty()) copy.add(name.trim());
             }
         }
-        preferences.edit().putStringSet(KEY_SETUP_DRAFT_APPS, copy).commit();
+        preferences.edit().putStringSet(KEY_SETUP_DRAFT_APPS, copy).apply();
     }
 
     public String getSetupDraftWebsites() {
@@ -403,7 +403,7 @@ public final class GuardianPreferences {
     }
 
     public void setSetupDraftWebsites(String websites) {
-        preferences.edit().putString(KEY_SETUP_DRAFT_WEBSITES, websites == null ? "" : websites).commit();
+        preferences.edit().putString(KEY_SETUP_DRAFT_WEBSITES, websites == null ? "" : websites).apply();
     }
 
     public boolean isSetupDraftDailyLimitEnabled() {
@@ -411,7 +411,7 @@ public final class GuardianPreferences {
     }
 
     public void setSetupDraftDailyLimitEnabled(boolean enabled) {
-        preferences.edit().putBoolean(KEY_SETUP_DRAFT_DAILY_ENABLED, enabled).commit();
+        preferences.edit().putBoolean(KEY_SETUP_DRAFT_DAILY_ENABLED, enabled).apply();
     }
 
     public int getSetupDraftDailyLimitMinutes() {
@@ -422,7 +422,7 @@ public final class GuardianPreferences {
         if (minutes < 1 || minutes > 1440) {
             throw new IllegalArgumentException("Daily allowance must be from 1 to 1440 minutes");
         }
-        preferences.edit().putInt(KEY_SETUP_DRAFT_DAILY_MINUTES, minutes).commit();
+        preferences.edit().putInt(KEY_SETUP_DRAFT_DAILY_MINUTES, minutes).apply();
     }
 
     public boolean finishFirstRunSetup(
