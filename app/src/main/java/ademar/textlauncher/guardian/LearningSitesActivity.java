@@ -162,8 +162,7 @@ public final class LearningSitesActivity extends Activity {
         if (remaining == 0L) {
             showTimeLimitReached();
         } else if (remaining < 0L) {
-            stopWebsiteUsageAccounting();
-            Toast.makeText(this, R.string.usage_access_required, Toast.LENGTH_LONG).show();
+            showUsageAccessRequired();
         }
     }
 
@@ -188,6 +187,27 @@ public final class LearningSitesActivity extends Activity {
         TextView message = new TextView(this);
         message.setText(R.string.daily_time_used);
         message.setTextSize(20f);
+        message.setTextColor(Color.BLACK);
+        message.setPadding(18, 24, 18, 24);
+        root.addView(message);
+        Button back = new Button(this);
+        back.setText(R.string.back_to_apps);
+        back.setAllCaps(false);
+        back.setOnClickListener(view -> finish());
+        root.addView(back);
+    }
+
+    private void showUsageAccessRequired() {
+        stopWebsiteUsageAccounting();
+        showingPage = false;
+        if (webView != null) {
+            webView.stopLoading();
+            webView.loadUrl("about:blank");
+        }
+        root.removeAllViews();
+        TextView message = new TextView(this);
+        message.setText(R.string.usage_access_required);
+        message.setTextSize(18f);
         message.setTextColor(Color.BLACK);
         message.setPadding(18, 24, 18, 24);
         root.addView(message);

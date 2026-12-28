@@ -60,7 +60,7 @@ public final class GuardianDevicePolicy {
             LinkedHashSet<String> lockTaskPackages = new LinkedHashSet<>();
             lockTaskPackages.add(context.getPackageName());
             for (String packageName : approvedPackages) {
-                if (isInstalled(packageName)) {
+                if (GuardianAppPolicy.isSelectableApp(packageName) && isInstalled(packageName)) {
                     lockTaskPackages.add(packageName);
                 }
             }
@@ -102,7 +102,7 @@ public final class GuardianDevicePolicy {
 
         LinkedHashSet<String> candidates = new LinkedHashSet<>();
         for (String packageName : approvedPackages) {
-            if (packageName != null
+            if (GuardianAppPolicy.isSelectableApp(packageName)
                     && !packageName.equals(context.getPackageName())
                     && isInstalled(packageName)) {
                 candidates.add(packageName);

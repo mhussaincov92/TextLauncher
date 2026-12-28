@@ -93,7 +93,8 @@ public final class GuardianUsageStatsReader {
             if (resumed) {
                 total = addSession(total, foregroundPackage, foregroundStart,
                         timestamp, dayStart, approvedPackages);
-                foregroundPackage = approvedPackages.contains(packageName) ? packageName : null;
+                foregroundPackage = GuardianAppPolicy.isSelectableApp(packageName)
+                        && approvedPackages.contains(packageName) ? packageName : null;
                 foregroundStart = timestamp;
             } else if (paused && packageName != null && packageName.equals(foregroundPackage)) {
                 total = addSession(total, foregroundPackage, foregroundStart,

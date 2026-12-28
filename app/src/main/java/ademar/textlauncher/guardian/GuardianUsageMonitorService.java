@@ -102,7 +102,7 @@ public final class GuardianUsageMonitorService extends Service {
         if (lastSuspensionState == null || lastSuspensionState != shouldSuspend) {
             Set<String> approved = preferences.getApprovedAppPackages();
             String[] failures = devicePolicy.setApprovedAppsSuspended(approved, shouldSuspend);
-            lastSuspensionState = shouldSuspend;
+            lastSuspensionState = failures.length == 0 ? shouldSuspend : null;
             if (failures.length > 0) {
                 message = getString(R.string.monitor_notification_some_apps_not_paused, failures.length);
             }

@@ -17,7 +17,9 @@ Primary test device: Unisoc M7152P_EEA, Android 12 (API 31), 32-bit ARM userspac
 
 This branch now includes first-run parent PIN setup (salted PBKDF2 hash and short lockout after repeated failures), parent app approval, an HTTPS learning-sites browser, and the initial Device Owner foundations.
 
-Daily time measurement uses Android Usage Access for approved apps and records time spent in the built-in learning-sites browser. When Device Owner is active and the parent explicitly starts child mode, a visible foreground service checks the allowance and suspends approved apps when it is exhausted. Usage Access is a separate Android Settings grant; declaring the permission does not grant it. Device Owner policies are not activated automatically by installation. The parent can pause child mode from the PIN-protected parent screen. Runtime enforcement and the complete Device Owner removal/recovery route still require real-device testing. Do not provision Device Owner on the tablet until that recovery route has been verified.
+Daily time measurement uses Android Usage Access for approved apps and records time spent in the built-in learning-sites browser. When Device Owner is active and the parent explicitly starts child mode, a visible foreground service checks the allowance and suspends approved apps when it is exhausted. Usage Access is a separate Android Settings grant; declaring the permission does not grant it. Device Owner policies are not activated automatically by installation. The parent can pause child mode from the PIN-protected parent screen. Pausing unsuspends approved apps, lifts temporary user restrictions, restores the status bar and exits Lock Task while retaining Device Owner. This is the normal parent recovery route.
+
+Removing Device Owner itself is different: Android documents clearDeviceOwnerApp as deprecated and intended for testing, with only best-effort cleanup of previously applied policies; Android recommends a factory reset to remove Device Owner safely. Do not assume a no-wipe uninstall path. We will not provision Device Owner on the tablet until the pause/recovery behavior has been tested on an Android 12 emulator and then verified on the actual Unisoc device.
 
 ## Separate install identity
 
@@ -27,9 +29,11 @@ The original launcher is installed as 'ademar.textlauncher'. This fork builds as
 
 Run './gradlew testDebugUnitTest assembleDebug'. The installable debug APK is written to 'app/build/outputs/apk/debug/app-debug.apk'. GitHub Actions also publishes it as an artifact.
 
-## Website policy
+## Website and application policy
 
-Parent entries are hostnames (for example, school.example.org), not complete URLs. Each approved host also allows its subdomains. Top-level browser navigation is restricted to HTTPS hosts on the approved list. External downloads are disabled. This is a navigation allowlist, not a network firewall: approved websites may load third-party resources inside a page.
+Parent entries are hostnames (for example, school.example.org), not complete URLs. Each approved host also allows its subdomains. Top-level browser navigation in the built-in learning-sites browser is restricted to HTTPS hosts on the approved list. External downloads are disabled. External browsers, Android Settings, the app store, installers, file managers and launcher packages are excluded from the parent app picker.
+
+This is not a device-wide network firewall. An approved learning/game app may contain its own network features or embedded web content; parents should only approve apps whose built-in content is suitable. The built-in browser itself enforces the host allowlist for top-level navigation, while website subresources such as CDNs may still load.
 
 ## Device Owner safety
 

@@ -39,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 
 import ademar.textlauncher.guardian.GuardianDevicePolicy;
+import ademar.textlauncher.guardian.GuardianAppPolicy;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianWebsiteAllowlist;
 import ademar.textlauncher.guardian.GuardianUsageStatsReader;
@@ -249,7 +250,9 @@ public final class Activity extends android.app.Activity implements
         long id = 0;
         for (ResolveInfo info : activities) {
             String packageName = info.activityInfo.packageName;
-            if (getPackageName().equalsIgnoreCase(packageName) || uniqueApps.containsKey(packageName)) {
+            if (!GuardianAppPolicy.isSelectableApp(packageName)
+                    || getPackageName().equalsIgnoreCase(packageName)
+                    || uniqueApps.containsKey(packageName)) {
                 continue;
             }
             uniqueApps.put(packageName, new Model(++id,
