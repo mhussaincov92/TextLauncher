@@ -26,6 +26,16 @@ public final class GuardianPreferences {
     private static final String KEY_ALLOWED_DOMAINS = "approved_domains";
     private static final String KEY_CHILD_MODE = "child_mode_enabled";
     private static final String KEY_POLICY_RECOVERY_REQUIRED = "policy_recovery_required";
+    private static final String KEY_SETUP_PREPARED = "setup_prepared";
+    private static final String KEY_SETUP_BOOT_COUNT = "setup_prepared_boot_count";
+    private static final String KEY_SETUP_BOOT_DETECTED = "setup_boot_detected";
+    private static final String KEY_SETUP_ACTIVE = "setup_active";
+    private static final String KEY_SETUP_COMPLETED = "setup_completed";
+    private static final String KEY_SETUP_STEP = "setup_step";
+    private static final String KEY_SETUP_DRAFT_APPS = "setup_draft_apps";
+    private static final String KEY_SETUP_DRAFT_WEBSITES = "setup_draft_websites";
+    private static final String KEY_SETUP_DRAFT_DAILY_ENABLED = "setup_draft_daily_enabled";
+    private static final String KEY_SETUP_DRAFT_DAILY_MINUTES = "setup_draft_daily_minutes";
     private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
     private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
     private static final String KEY_WEBSITE_USAGE_DATE = "website_usage_date";
@@ -314,5 +324,144 @@ public final class GuardianPreferences {
 
     public void setPolicyRecoveryRequired(boolean required) {
         preferences.edit().putBoolean(KEY_POLICY_RECOVERY_REQUIRED, required).apply();
+    }
+
+    public boolean isFirstRunSetupPending() {
+        return !isSetupCompleted()
+                && (!isParentPinConfigured() || isSetupPrepared() || isSetupActive());
+    }
+
+    public boolean isSetupPrepared() {
+        return preferences.getBoolean(KEY_SETUP_PREPARED, false);
+    }
+
+    public boolean isSetupActive() {
+        return preferences.getBoolean(KEY_SETUP_ACTIVE, false);
+    }
+
+    public boolean isSetupCompleted() {
+        return preferences.getBoolean(KEY_SETUP_COMPLETED, false);
+    }
+
+    public int getSetupStep() {
+        return Math.max(0, Math.min(6, preferences.getInt(KEY_SETUP_STEP, 0)));
+    }
+
+    public boolean markSetupPrepared(int bootCount) {
+        return preferences.edit()
+                .putBoolean(KEY_SETUP_PREPARED, true)
+                .putInt(KEY_SETUP_BOOT_COUNT, bootCount)
+                .putBoolean(KEY_SETUP_BOOT_DETECTED, false)
+                .putBoolean(KEY_SETUP_ACTIVE, false)
+                .putInt(KEY_SETUP_STEP, 0)
+                .commit();
+    }
+
+    public void markSetupBootDetected() {
+        if (isSetupPrepared() && !isSetupCompleted()) {
+            preferences.edit().putBoolean(KEY_SETUP_BOOT_DETECTED, true).commit();
+        }
+    }
+
+    public boolean activateSetupAfterBoot(int currentBootCount) {
+        if (!isSetupPrepared() || isSetupCompleted() || isSetupActive()) {
+            return isSetupActive();
+        }
+        int preparedBootCount = preferences.getInt(KEY_SETUP_BOOT_COUNT, -1);
+        boolean laterBoot = currentBootCount >= 0 && preparedBootCount >= 0
+                && currentBootCount > preparedBootCount;
+        boolean bootBroadcastSeen = preferences.getBoolean(KEY_SETUP_BOOT_DETECTED, false);
+        if (!laterBoot && !bootBroadcastSeen) return false;
+        return preferences.edit()
+                .putBoolean(KEY_SETUP_ACTIVE, true)
+                .putInt(KEY_SETUP_STEP, 0)
+                .commit();
+    }
+
+    public void setSetupStep(int step) {
+        if (step < 0 || step > 6) throw new IllegalArgumentException("Setup step must be from 0 to 6");
+        preferences.edit().putInt(KEY_SETUP_STEP, step).commit();
+    }
+
+    public Set<String> getSetupDraftApps() {
+        Set<String> stored = preferences.getStringSet(KEY_SETUP_DRAFT_APPS, Collections.<String>emptySet());
+        return new HashSet<>(stored);
+    }
+
+    public void setSetupDraftApps(Collection<String> packageNames) {
+        Set<String> copy = new HashSet<>();
+        if (packageNames != null) {
+            for (String name : packageNames) {
+                if (name != null && !name.trim().isEmpty()) copy.add(name.trim());
+            }
+        }
+        preferences.edit().putStringSet(KEY_SETUP_DRAFT_APPS, copy).commit();
+    }
+
+    public String getSetupDraftWebsites() {
+        return preferences.getString(KEY_SETUP_DRAFT_WEBSITES, "");
+    }
+
+    public void setSetupDraftWebsites(String websites) {
+        preferences.edit().putString(KEY_SETUP_DRAFT_WEBSITES, websites == null ? "" : websites).commit();
+    }
+
+    public boolean isSetupDraftDailyLimitEnabled() {
+        return preferences.getBoolean(KEY_SETUP_DRAFT_DAILY_ENABLED, false);
+    }
+
+    public void setSetupDraftDailyLimitEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_SETUP_DRAFT_DAILY_ENABLED, enabled).commit();
+    }
+
+    public int getSetupDraftDailyLimitMinutes() {
+        return Math.max(1, Math.min(1440, preferences.getInt(KEY_SETUP_DRAFT_DAILY_MINUTES, 60)));
+    }
+
+    public void setSetupDraftDailyLimitMinutes(int minutes) {
+        if (minutes < 1 || minutes > 1440) {
+            throw new IllegalArgumentException("Daily allowance must be from 1 to 1440 minutes");
+        }
+        preferences.edit().putInt(KEY_SETUP_DRAFT_DAILY_MINUTES, minutes).commit();
+    }
+
+    public boolean finishFirstRunSetup(
+            Collection<String> approvedPackages,
+            Collection<String> domains,
+            boolean dailyLimitEnabled,
+            int dailyLimitMinutes) {
+        if (!isParentPinConfigured()
+                || (dailyLimitEnabled && (dailyLimitMinutes < 1 || dailyLimitMinutes > 1440))) {
+            return false;
+        }
+
+        Set<String> appCopy = new HashSet<>();
+        if (approvedPackages != null) {
+            for (String name : approvedPackages) {
+                if (name != null && !name.trim().isEmpty()) appCopy.add(name.trim());
+            }
+        }
+        Set<String> domainCopy = new HashSet<>();
+        if (domains != null) {
+            for (String domain : domains) {
+                String normalized = GuardianWebsiteAllowlist.normalizeDomain(domain);
+                if (normalized == null) return false;
+                domainCopy.add(normalized);
+            }
+        }
+
+        return preferences.edit()
+                .putStringSet(KEY_ALLOWED_APPS, appCopy)
+                .putStringSet(KEY_ALLOWED_DOMAINS, domainCopy)
+                .putBoolean(KEY_DAILY_LIMIT_ENABLED, dailyLimitEnabled)
+                .putInt(KEY_DAILY_LIMIT_MINUTES, dailyLimitEnabled ? dailyLimitMinutes : getDailyLimitMinutes())
+                .putBoolean(KEY_SETUP_COMPLETED, true)
+                .putBoolean(KEY_SETUP_ACTIVE, false)
+                .putInt(KEY_SETUP_STEP, 0)
+                .remove(KEY_SETUP_DRAFT_APPS)
+                .remove(KEY_SETUP_DRAFT_WEBSITES)
+                .remove(KEY_SETUP_DRAFT_DAILY_ENABLED)
+                .remove(KEY_SETUP_DRAFT_DAILY_MINUTES)
+                .commit();
     }
 }

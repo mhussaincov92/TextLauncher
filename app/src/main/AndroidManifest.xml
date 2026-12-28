@@ -53,6 +53,12 @@
         </activity>
 
         <activity
+            android:name=".guardian.FirstRunSetupActivity"
+            android:exported="false"
+            android:label="@string/setup_app_name"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
             android:name=".guardian.LearningSitesActivity"
             android:exported="false"
             android:label="@string/learning_sites" />
@@ -61,6 +67,15 @@
             android:name=".guardian.GuardianUsageMonitorService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".guardian.GuardianBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".guardian.GuardianDeviceAdminReceiver"

@@ -93,6 +93,12 @@ public final class Activity extends android.app.Activity implements
         guardianPreferences = new GuardianPreferences(this);
         devicePolicy = new GuardianDevicePolicy(this);
         usageStatsReader = new GuardianUsageStatsReader(this);
+
+        if (guardianPreferences.isFirstRunSetupPending()) {
+            startActivity(new Intent(this, ademar.textlauncher.guardian.FirstRunSetupActivity.class));
+            finish();
+            return;
+        }
         bindChildScreen();
 
         IntentFilter intentFilter = new IntentFilter();

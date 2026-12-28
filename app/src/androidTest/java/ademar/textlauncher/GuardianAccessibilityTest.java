@@ -61,6 +61,38 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
+    public void freshInstallShowsFirstRunPreparationWithNamedHomeChoice() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_prepare_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_choose_home)).check(matches(allOf(
+                    isDisplayed(), isClickable(), isFocusable()
+            )));
+        }
+    }
+
+    @Test
+    public void setupDraftAndStepSurviveReopeningPreferences() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        preferences.setSetupStep(4);
+        preferences.setSetupDraftWebsites("school.example.org");
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(45);
+
+        GuardianPreferences reopened = new GuardianPreferences(context);
+        assertTrue("The current wizard step should be saved", reopened.getSetupStep() == 4);
+        assertTrue("Website draft should survive reopening", reopened.getSetupDraftWebsites().contains("school.example.org"));
+        assertTrue("Daily-limit choice should survive reopening", reopened.isSetupDraftDailyLimitEnabled());
+        assertTrue("Daily minutes should survive reopening", reopened.getSetupDraftDailyLimitMinutes() == 45);
+    }
+
+    @Test
     public void policyRecoveryWarningIsStoredUntilRecoverySucceeds() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         GuardianPreferences preferences = new GuardianPreferences(context);

@@ -40,3 +40,14 @@ Automation cannot replace real screen-reader use. Before a candidate APK is offe
 6. Confirm the user can reach Android accessibility and TTS settings in parent mode.
 
 A green emulator build is not a claim that the actual tablet's vendor ROM or every installed speech engine has been validated.
+
+
+## First-run wizard checks
+
+- Preparation screen confirms the Android Home choice before recording the current boot.
+- Wizard activates only after a later boot count or a recorded BOOT_COMPLETED broadcast.
+- Wizard progress, app selections, website text and daily time choices persist in private local storage.
+- Usage Access is checked after returning from Android Settings; a declined permission cannot be presented as an active time limit.
+- Final app, website and time settings are committed together only after review.
+- First-run setup never provisions Device Owner or applies device lockdown policies.
+- Manual TalkBack, SandFly and eSpeak-NG testing on the Unisoc tablet remains mandatory.
