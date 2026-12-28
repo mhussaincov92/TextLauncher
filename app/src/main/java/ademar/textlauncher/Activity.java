@@ -133,6 +133,8 @@ public final class Activity extends android.app.Activity implements
     protected void onPause() {
         if (speechTestEngine != null) {
             speechTestEngine.stop();
+            speechTestEngine.shutdown();
+            speechTestEngine = null;
         }
         super.onPause();
     }
@@ -151,8 +153,8 @@ public final class Activity extends android.app.Activity implements
 
     @Override
     public void onBackPressed() {
-        // Keep the child launcher as the landing screen. The parent can unlock
-        // through the long-press PIN prompt.
+        // Keep the child launcher as the landing screen. The visible,
+        // labelled Parent controls button is the only parent entry point.
     }
 
     @Override
