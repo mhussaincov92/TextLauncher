@@ -1,5 +1,7 @@
 package ademar.textlauncher.guardian;
 
+import ademar.textlauncher.R;
+
 import android.app.Activity;
 import android.graphics.Color;
 import android.net.http.SslError;

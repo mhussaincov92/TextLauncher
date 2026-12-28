@@ -434,7 +434,7 @@ public final class Activity extends android.app.Activity implements
 
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.choose_approved_apps)
-                .setMultiChoiceItems(labels, checked, (which, isChecked) -> {
+                .setMultiChoiceItems(labels, checked, (dialogInterface, which, isChecked) -> {
                     String packageName = availableApps.get(which).packageName;
                     if (isChecked) selected.add(packageName); else selected.remove(packageName);
                 })
