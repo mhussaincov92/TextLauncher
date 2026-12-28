@@ -1,5 +1,7 @@
 package ademar.textlauncher.guardian;
 
+import ademar.textlauncher.R;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.role.RoleManager;
