@@ -45,6 +45,7 @@ import java.util.Set;
 
 import ademar.textlauncher.guardian.GuardianDevicePolicy;
 import ademar.textlauncher.guardian.GuardianAppPolicy;
+import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianWebsiteAllowlist;
 import ademar.textlauncher.guardian.GuardianUsageStatsReader;
@@ -269,10 +270,12 @@ public final class Activity extends android.app.Activity implements
         intent.addCategory(CATEGORY_LAUNCHER);
         List<ResolveInfo> activities = packageManager.queryIntentActivities(intent, 0);
         LinkedHashMap<String, Model> uniqueApps = new LinkedHashMap<>();
+        Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(this);
         long id = 0;
         for (ResolveInfo info : activities) {
             String packageName = info.activityInfo.packageName;
             if (!GuardianAppPolicy.isSelectableApp(packageName)
+                    || protectedServices.contains(packageName)
                     || getPackageName().equalsIgnoreCase(packageName)
                     || uniqueApps.containsKey(packageName)) {
                 continue;

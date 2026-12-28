@@ -15,7 +15,7 @@ Accessibility is a release requirement, not optional polish.
 
 TalkBack and similar screen readers are Android Accessibility Services. eSpeak-NG is a Text-to-speech engine. These are different Android components: the screen reader sends speech through the currently selected TTS engine.
 
-The speech test button initializes Android's current default engine and speaks a short test phrase. It does not select a new engine or bundle a voice. eSpeak-NG should therefore remain selectable through Android Text-to-speech settings and can be checked with the speech-test button once installed.
+The speech test button initializes Android's current default engine and speaks a short test phrase. Installed TTS engine and accessibility-service packages are discovered from Android's service registry and are excluded from the app picker, daily app-use total and suspension requests, so the timer cannot suspend TalkBack or eSpeak-NG. It does not select a new engine or bundle a voice. eSpeak-NG should therefore remain selectable through Android Text-to-speech settings and can be checked with the speech-test button once installed.
 
 ## Automated checks
 

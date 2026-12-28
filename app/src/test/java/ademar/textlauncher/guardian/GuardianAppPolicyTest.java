@@ -22,6 +22,15 @@ public class GuardianAppPolicyTest {
     }
 
     @Test
+    public void blocksCommonSpeechEnginesFromAppAllowlist() {
+        assertFalse(GuardianAppPolicy.isSelectableApp("com.reecedunn.espeak"));
+        assertFalse(GuardianAppPolicy.isSelectableApp("eu.appsuite.espeakng"));
+        assertFalse(GuardianAppPolicy.isSelectableApp("com.redzoc.ramees.tts.espeak"));
+        assertFalse(GuardianAppPolicy.isSelectableApp("com.google.android.tts"));
+        assertFalse(GuardianAppPolicy.isSelectableApp("com.samsung.android.tts"));
+    }
+
+    @Test
     public void allowsLearningAppsAndGames() {
         assertTrue(GuardianAppPolicy.isSelectableApp("net.gcompris.full"));
         assertTrue(GuardianAppPolicy.isSelectableApp("org.scratchjr.android"));

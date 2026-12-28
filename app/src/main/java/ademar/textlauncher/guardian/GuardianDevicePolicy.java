@@ -57,10 +57,19 @@ public final class GuardianDevicePolicy {
         }
 
         try {
+            Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
+            // Clear any stale suspension before starting child mode. Speech
+            // engines and accessibility services must stay alive.
+            if (!protectedServices.isEmpty()) {
+                dpm.setPackagesSuspended(admin, protectedServices.toArray(new String[0]), false);
+            }
+
             LinkedHashSet<String> lockTaskPackages = new LinkedHashSet<>();
             lockTaskPackages.add(context.getPackageName());
             for (String packageName : approvedPackages) {
-                if (GuardianAppPolicy.isSelectableApp(packageName) && isInstalled(packageName)) {
+                if (GuardianAppPolicy.isSelectableApp(packageName)
+                        && !protectedServices.contains(packageName)
+                        && isInstalled(packageName)) {
                     lockTaskPackages.add(packageName);
                 }
             }
@@ -103,9 +112,11 @@ public final class GuardianDevicePolicy {
             return approvedPackages == null ? new String[0] : approvedPackages.toArray(new String[0]);
         }
 
+        Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
         LinkedHashSet<String> candidates = new LinkedHashSet<>();
         for (String packageName : approvedPackages) {
             if (GuardianAppPolicy.isSelectableApp(packageName)
+                    && !protectedServices.contains(packageName)
                     && !packageName.equals(context.getPackageName())
                     && isInstalled(packageName)) {
                 candidates.add(packageName);

@@ -49,7 +49,15 @@ public final class GuardianAppPolicy {
                     "com.google.android.googlequicksearchbox",
                     "com.google.android.apps.searchlite",
                     "com.google.android.apps.assistant",
-                    "com.google.android.apps.restore"
+                    "com.google.android.apps.restore",
+                    // Common Android TTS engines. Dynamic service discovery
+                    // below covers vendor and future engines as well.
+                    "com.reecedunn.espeak",
+                    "eu.appsuite.espeakng",
+                    "com.redzoc.ramees.tts.espeak",
+                    "com.google.android.tts",
+                    "com.samsung.android.tts",
+                    "com.svox.pico"
             ))
     );
 

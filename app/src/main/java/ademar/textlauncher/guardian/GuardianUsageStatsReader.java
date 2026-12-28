@@ -72,6 +72,7 @@ public final class GuardianUsageStatsReader {
             return -1L;
         }
 
+        Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
         UsageEvents.Event event = new UsageEvents.Event();
         String foregroundPackage = null;
         long foregroundStart = 0L;
@@ -94,6 +95,7 @@ public final class GuardianUsageStatsReader {
                 total = addSession(total, foregroundPackage, foregroundStart,
                         timestamp, dayStart, approvedPackages);
                 foregroundPackage = GuardianAppPolicy.isSelectableApp(packageName)
+                        && !protectedServices.contains(packageName)
                         && approvedPackages.contains(packageName) ? packageName : null;
                 foregroundStart = timestamp;
             } else if (paused && packageName != null && packageName.equals(foregroundPackage)) {
