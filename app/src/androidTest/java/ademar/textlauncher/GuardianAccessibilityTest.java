@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
 import ademar.textlauncher.guardian.LearningSitesActivity;
+import ademar.textlauncher.guardian.WebsiteAccessWindow;
 
 import java.util.Collections;
 import java.util.List;
@@ -168,6 +169,40 @@ public final class GuardianAccessibilityTest {
                 preferences.isWebsiteTimeLimitEnabled());
         assertTrue("Website limit should be twenty minutes",
                 preferences.getWebsiteTimeLimitMinutes() == 20);
+    }
+
+    @Test
+    public void parentCanConfigureOvernightWebsiteAccessHours() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+            onView(withText(R.string.website_access_hours))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable())))
+                    .perform(click());
+            onView(withHint(R.string.website_access_start_hint))
+                    .check(matches(isDisplayed()))
+                    .perform(replaceText("19:00"));
+            onView(withHint(R.string.website_access_end_hint))
+                    .perform(replaceText("07:00"));
+            onView(withText(R.string.save_website_access_hours)).perform(click());
+        }
+
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        assertTrue("Website access window should be enabled",
+                preferences.isWebsiteAccessWindowEnabled());
+        assertTrue("Start time should be 19:00",
+                preferences.getWebsiteAccessWindowStartMinutes() == 19 * 60);
+        assertTrue("End time should be 07:00",
+                preferences.getWebsiteAccessWindowEndMinutes() == 7 * 60);
+        assertTrue("Overnight time should be allowed after midnight",
+                WebsiteAccessWindow.isAllowedAt(19 * 60, 7 * 60, 0));
+        assertTrue("Morning after the end time should be blocked",
+                !WebsiteAccessWindow.isAllowedAt(19 * 60, 7 * 60, 8 * 60));
     }
 
     @Test

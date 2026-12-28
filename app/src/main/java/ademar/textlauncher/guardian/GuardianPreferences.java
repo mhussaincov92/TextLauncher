@@ -33,6 +33,9 @@ public final class GuardianPreferences {
     private static final String KEY_EXTRA_TIME_MINUTES = "extra_time_minutes";
     private static final String KEY_WEBSITE_LIMIT_ENABLED = "website_time_limit_enabled";
     private static final String KEY_WEBSITE_LIMIT_MINUTES = "website_time_limit_minutes";
+    private static final String KEY_WEBSITE_WINDOW_ENABLED = "website_access_window_enabled";
+    private static final String KEY_WEBSITE_WINDOW_START = "website_access_window_start";
+    private static final String KEY_WEBSITE_WINDOW_END = "website_access_window_end";
     private static final int PIN_ITERATIONS = 120_000;
     private static final int PIN_BITS = 256;
     private static final long LOCKOUT_MILLIS = 30_000L;
@@ -215,6 +218,58 @@ public final class GuardianPreferences {
             throw new IllegalArgumentException("Website time allowance must be from 1 to 1440 minutes");
         }
         preferences.edit().putInt(KEY_WEBSITE_LIMIT_MINUTES, minutes).apply();
+    }
+
+    public boolean isWebsiteAccessWindowEnabled() {
+        return preferences.getBoolean(KEY_WEBSITE_WINDOW_ENABLED, false);
+    }
+
+    public void setWebsiteAccessWindowEnabled(boolean enabled) {
+        if (enabled) {
+            WebsiteAccessWindow.validate(
+                    getWebsiteAccessWindowStartMinutes(),
+                    getWebsiteAccessWindowEndMinutes()
+            );
+        }
+        preferences.edit().putBoolean(KEY_WEBSITE_WINDOW_ENABLED, enabled).apply();
+    }
+
+    public int getWebsiteAccessWindowStartMinutes() {
+        int stored = preferences.getInt(KEY_WEBSITE_WINDOW_START, 8 * 60);
+        return Math.max(0, Math.min(1439, stored));
+    }
+
+    public int getWebsiteAccessWindowEndMinutes() {
+        int stored = preferences.getInt(KEY_WEBSITE_WINDOW_END, 20 * 60);
+        return Math.max(0, Math.min(1439, stored));
+    }
+
+    public void setWebsiteAccessWindow(int startMinutes, int endMinutes) {
+        WebsiteAccessWindow.validate(startMinutes, endMinutes);
+        preferences.edit()
+                .putInt(KEY_WEBSITE_WINDOW_START, startMinutes)
+                .putInt(KEY_WEBSITE_WINDOW_END, endMinutes)
+                .putBoolean(KEY_WEBSITE_WINDOW_ENABLED, true)
+                .apply();
+    }
+
+    /** Checks the current device-local wall clock, including overnight windows. */
+    public boolean isWebsiteAccessAllowedNow() {
+        if (!isWebsiteAccessWindowEnabled()) {
+            return true;
+        }
+        java.time.LocalTime localTime = java.time.LocalTime.now();
+        int currentMinutes = localTime.getHour() * 60 + localTime.getMinute();
+        try {
+            return WebsiteAccessWindow.isAllowedAt(
+                    getWebsiteAccessWindowStartMinutes(),
+                    getWebsiteAccessWindowEndMinutes(),
+                    currentMinutes
+            );
+        } catch (IllegalArgumentException exception) {
+            // If persisted values are damaged, fail closed rather than opening the browser.
+            return false;
+        }
     }
 
     private void ensureWebsiteUsageIsForToday() {

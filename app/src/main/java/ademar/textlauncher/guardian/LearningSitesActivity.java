@@ -108,6 +108,10 @@ public final class LearningSitesActivity extends Activity {
             showBlockedMessage();
             return;
         }
+        if (!preferences.isWebsiteAccessAllowedNow()) {
+            showWebsiteHoursClosed();
+            return;
+        }
         if (preferences.isWebsiteTimeLimitEnabled()
                 && getWebsiteTimeRemainingMillis() == 0L) {
             showWebsiteTimeLimitReached();
@@ -147,7 +151,13 @@ public final class LearningSitesActivity extends Activity {
 
     private void startWebsiteUsageAccounting() {
         if (!showingPage || usageAccountingActive
-                || (!preferences.isDailyTimeLimitEnabled() && !preferences.isWebsiteTimeLimitEnabled())) {
+                || (!preferences.isDailyTimeLimitEnabled()
+                && !preferences.isWebsiteTimeLimitEnabled()
+                && !preferences.isWebsiteAccessWindowEnabled())) {
+            return;
+        }
+        if (!preferences.isWebsiteAccessAllowedNow()) {
+            showWebsiteHoursClosed();
             return;
         }
         if (preferences.isWebsiteTimeLimitEnabled()
@@ -179,7 +189,13 @@ public final class LearningSitesActivity extends Activity {
         long now = SystemClock.elapsedRealtime();
         long delta = Math.max(0L, now - usageSampleStart);
         usageSampleStart = now;
-        preferences.addWebsiteUsageMillis(delta);
+        if (preferences.isDailyTimeLimitEnabled() || preferences.isWebsiteTimeLimitEnabled()) {
+            preferences.addWebsiteUsageMillis(delta);
+        }
+        if (!preferences.isWebsiteAccessAllowedNow()) {
+            showWebsiteHoursClosed();
+            return;
+        }
         if (preferences.isWebsiteTimeLimitEnabled()
                 && getWebsiteTimeRemainingMillis() == 0L) {
             showWebsiteTimeLimitReached();
@@ -207,7 +223,8 @@ public final class LearningSitesActivity extends Activity {
 
     private void stopWebsiteUsageAccounting() {
         usageHandler.removeCallbacks(usageTicker);
-        if (usageAccountingActive) {
+        if (usageAccountingActive
+                && (preferences.isDailyTimeLimitEnabled() || preferences.isWebsiteTimeLimitEnabled())) {
             long now = SystemClock.elapsedRealtime();
             preferences.addWebsiteUsageMillis(Math.max(0L, now - usageSampleStart));
         }
@@ -246,6 +263,27 @@ public final class LearningSitesActivity extends Activity {
         root.removeAllViews();
         TextView message = new TextView(this);
         message.setText(R.string.website_time_limit_reached);
+        message.setTextSize(20f);
+        message.setTextColor(Color.BLACK);
+        message.setPadding(18, 24, 18, 24);
+        root.addView(message);
+        Button back = new Button(this);
+        back.setText(R.string.back_to_apps);
+        back.setAllCaps(false);
+        back.setOnClickListener(view -> finish());
+        root.addView(back);
+    }
+
+    private void showWebsiteHoursClosed() {
+        stopWebsiteUsageAccounting();
+        showingPage = false;
+        if (webView != null) {
+            webView.stopLoading();
+            webView.loadUrl("about:blank");
+        }
+        root.removeAllViews();
+        TextView message = new TextView(this);
+        message.setText(R.string.website_access_hours_closed);
         message.setTextSize(20f);
         message.setTextColor(Color.BLACK);
         message.setPadding(18, 24, 18, 24);
@@ -327,6 +365,14 @@ public final class LearningSitesActivity extends Activity {
                 if ("about:blank".equalsIgnoreCase(destination)) {
                     return false;
                 }
+                if (!preferences.isWebsiteAccessAllowedNow()) {
+                    Toast.makeText(
+                            LearningSitesActivity.this,
+                            R.string.website_access_hours_closed,
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return true;
+                }
                 // Apply host policy to navigation from frames as well as the main page.
                 return !isApproved(destination);
             }
@@ -343,6 +389,17 @@ public final class LearningSitesActivity extends Activity {
             public void onPageStarted(WebView webView, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(webView, url, favicon);
                 // Defence in depth for a server redirect that bypasses URL interception.
+                if (!"about:blank".equalsIgnoreCase(url)
+                        && !preferences.isWebsiteAccessAllowedNow()) {
+                    webView.stopLoading();
+                    webView.loadUrl("about:blank");
+                    Toast.makeText(
+                            LearningSitesActivity.this,
+                            R.string.website_access_hours_closed,
+                            Toast.LENGTH_LONG
+                    ).show();
+                    return;
+                }
                 if (!"about:blank".equalsIgnoreCase(url)
                         && !GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
                                 url, preferences.getAllowedDomains())) {

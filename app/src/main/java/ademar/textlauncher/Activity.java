@@ -83,6 +83,7 @@ public final class Activity extends android.app.Activity implements
     private GuardianUsageStatsReader usageStatsReader;
     private TextView usageStatus;
     private TextView websiteTimeStatus;
+    private TextView websiteHoursStatus;
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
 
@@ -129,6 +130,7 @@ public final class Activity extends android.app.Activity implements
         }
         updateUsageStatus();
         updateWebsiteTimeStatus();
+        updateWebsiteAccessHoursStatus();
         updateAccessibilityStatus();
     }
 
@@ -452,6 +454,12 @@ public final class Activity extends android.app.Activity implements
         root.addView(websiteTimeStatus);
         updateWebsiteTimeStatus();
         addAdminButton(root, getString(R.string.website_time_limit), this::showWebsiteTimeLimitDialog);
+        websiteHoursStatus = new TextView(this);
+        websiteHoursStatus.setTextSize(15f);
+        websiteHoursStatus.setPadding(0, dp(8), 0, dp(8));
+        root.addView(websiteHoursStatus);
+        updateWebsiteAccessHoursStatus();
+        addAdminButton(root, getString(R.string.website_access_hours), this::showWebsiteAccessHoursDialog);
         TextView internetScopeNote = new TextView(this);
         internetScopeNote.setText(R.string.internet_scope_note);
         internetScopeNote.setPadding(0, dp(4), 0, dp(12));
@@ -919,12 +927,94 @@ public final class Activity extends android.app.Activity implements
         dialog.show();
     }
 
+    private void showWebsiteAccessHoursDialog() {
+        LinearLayout fields = dialogFields();
+
+        TextView startLabel = new TextView(this);
+        startLabel.setText(R.string.website_access_start_label);
+        fields.addView(startLabel);
+        EditText startTime = new EditText(this);
+        startTime.setSingleLine(true);
+        startTime.setInputType(InputType.TYPE_CLASS_TEXT);
+        startTime.setHint(R.string.website_access_start_hint);
+        startTime.setContentDescription(getString(R.string.website_access_start_label));
+        startTime.setText(ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
+                guardianPreferences.getWebsiteAccessWindowStartMinutes()));
+        fields.addView(startTime);
+
+        TextView endLabel = new TextView(this);
+        endLabel.setText(R.string.website_access_end_label);
+        fields.addView(endLabel);
+        EditText endTime = new EditText(this);
+        endTime.setSingleLine(true);
+        endTime.setInputType(InputType.TYPE_CLASS_TEXT);
+        endTime.setHint(R.string.website_access_end_hint);
+        endTime.setContentDescription(getString(R.string.website_access_end_label));
+        endTime.setText(ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
+                guardianPreferences.getWebsiteAccessWindowEndMinutes()));
+        fields.addView(endTime);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.website_access_hours)
+                .setMessage(R.string.website_access_hours_help)
+                .setView(fields)
+                .setPositiveButton(R.string.save_website_access_hours, null)
+                .setNeutralButton(R.string.disable_website_access_hours, (d, which) -> {
+                    guardianPreferences.setWebsiteAccessWindowEnabled(false);
+                    showParentSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            final int startMinutes;
+            final int endMinutes;
+            try {
+                startMinutes = ademar.textlauncher.guardian.WebsiteAccessWindow.parseTime(
+                        startTime.getText().toString().trim());
+            } catch (IllegalArgumentException exception) {
+                startTime.setError(getString(R.string.invalid_website_access_time));
+                return;
+            }
+            try {
+                endMinutes = ademar.textlauncher.guardian.WebsiteAccessWindow.parseTime(
+                        endTime.getText().toString().trim());
+            } catch (IllegalArgumentException exception) {
+                endTime.setError(getString(R.string.invalid_website_access_time));
+                return;
+            }
+            if (startMinutes == endMinutes) {
+                endTime.setError(getString(R.string.website_access_hours_must_differ));
+                return;
+            }
+            guardianPreferences.setWebsiteAccessWindow(startMinutes, endMinutes);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
     private void openUsageAccessSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
         } catch (Exception exception) {
             Toast.makeText(this, R.string.open_usage_access_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void updateWebsiteAccessHoursStatus() {
+        if (websiteHoursStatus == null || guardianPreferences == null) {
+            return;
+        }
+        if (!guardianPreferences.isWebsiteAccessWindowEnabled()) {
+            websiteHoursStatus.setText(R.string.website_access_hours_unrestricted);
+            return;
+        }
+        String start = ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
+                guardianPreferences.getWebsiteAccessWindowStartMinutes());
+        String end = ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
+                guardianPreferences.getWebsiteAccessWindowEndMinutes());
+        websiteHoursStatus.setText(getString(R.string.website_access_hours_status, start, end));
     }
 
     private void updateWebsiteTimeStatus() {

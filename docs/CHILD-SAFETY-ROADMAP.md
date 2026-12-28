@@ -8,6 +8,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 - Parent-approved app list and HTTPS learning-sites browser.
 - Combined daily app-and-browser allowance, plus parent-granted extra time for today.
 - Separate daily time limit for the built-in learning-sites browser.
+- Parent-configured daily browser access hours, including overnight windows with local-time boundaries.
 - Strict browser navigation checks, blocked downloads, denied site permissions and certificate-error rejection.
 - Android 12 emulator/JVM tests are the first automated gate. No Device Owner provisioning on a personal device until recovery has been proven.
 
@@ -16,7 +17,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 1. **Browser and internet boundaries**
    - Test HTTPS-only navigation, redirects, nested frames, deceptive hostnames, custom schemes, certificate failures, pop-ups, downloads and permission prompts.
    - Consider parent-selectable exact-host versus subdomain matching.
-   - Add optional allowed hours for the built-in browser (school hours, evenings, weekends), with clear handling of overnight windows and daylight-saving changes.
+   - Extend the current daily browser-hours control to school-day/weekend-specific schedules and explicit daylight-saving/time-zone-change tests.
 
 2. **Whole-device and per-app internet controls**
    - Prototype a local on-device network filter, with no remote server, account or traffic logging.
