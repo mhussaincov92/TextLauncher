@@ -6,30 +6,34 @@ Primary test device: Unisoc M7152P_EEA, Android 12 (API 31), 32-bit ARM userspac
 
 ## First-version scope
 
-- Plain text launcher.
+- Plain text launcher showing only parent-approved apps.
 - A short parent-approved list of learning apps and one or two games.
-- Built-in learning-sites browser with a strict HTTPS host allowlist.
+- A built-in learning-sites browser with an HTTPS host allowlist.
 - Daily time allowance for child-mode apps and sites.
 - PIN-protected parent settings.
 - Local configuration only: no account, cloud service, subscription, advertising, location tracking, or remote monitoring.
 
 ## Current branch status
 
-This branch is the foundation only. It adds a Device Admin receiver, a Device Owner policy wrapper, a tested HTTPS host-matching helper, a tested daily time-budget calculation, and GitHub Actions build/test automation.
+This branch now includes first-run parent PIN setup (salted PBKDF2 hash and short lockout after repeated failures), parent app approval, an HTTPS learning-sites browser, and the initial Device Owner foundations.
 
-The browser screen, parent PIN, daily usage collection, automatic time-expiry enforcement, and recovery/removal flow are not complete. Do not assign Device Owner or enable kiosk policies from this foundation build.
+The daily time-limit engine and the final Device Owner restrictions/recovery flow are still being implemented. The parent screen explicitly identifies time-limit enforcement as incomplete. Do not assign Device Owner or enable kiosk policies from this build.
 
 ## Separate install identity
 
-The original launcher is installed as 'ademar.textlauncher'. This fork builds as 'com.localguardian.littleguardian' so the demo can be installed beside the existing launcher without an APK signature conflict. The existing launcher remains untouched.
+The original launcher is installed as 'ademar.textlauncher'. This fork builds as 'com.localguardian.littleguardian' so the demo can be installed beside the original launcher without an APK signature conflict. The existing launcher remains untouched.
 
 ## Build
 
 Run './gradlew testDebugUnitTest assembleDebug'. The installable debug APK is written to 'app/build/outputs/apk/debug/app-debug.apk'. GitHub Actions also publishes it as an artifact.
 
+## Website policy
+
+Parent entries are hostnames (for example, school.example.org), not complete URLs. Each approved host also allows its subdomains. Top-level browser navigation is restricted to HTTPS hosts on the approved list. External downloads are disabled. This is a navigation allowlist, not a network firewall: approved websites may load third-party resources inside a page.
+
 ## Device Owner safety
 
-A Device Owner can prevent normal uninstall and restrict Settings, navigation, notifications, and the power menu. Before provisioning, the project must have a working parent PIN, a tested disable/recovery flow, a working allowlist/browser, and a time tracker tested across app switches, screen-off, reboot, and local midnight.
+A Device Owner can prevent normal uninstall and restrict Settings, navigation, notifications, and the power menu. Before provisioning, the project must have a working parent recovery / disable-protection route and a time tracker tested across app switches, screen-off, reboot, and local midnight.
 
 Do not run the dpm set-device-owner command on the tablet until those pieces have been implemented and verified. Factory reset/recovery access and hardware-level forced shutdown cannot be guaranteed against by an ordinary launcher.
 

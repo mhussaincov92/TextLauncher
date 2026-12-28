@@ -16,18 +16,44 @@
         android:inputType="text"
         android:padding="16dp"
         android:textColor="@android:color/white"
-        android:textColorHint="@android:color/darker_gray"/>
+        android:textColorHint="@android:color/darker_gray" />
+
+    <TextView
+        android:id="@+id/learning_sites"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginTop="60dp"
+        android:background="?android:attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:paddingStart="18dp"
+        android:paddingEnd="18dp"
+        android:text="@string/learning_sites"
+        android:textSize="18sp"
+        android:visibility="gone"
+        tools:visibility="visible" />
+
+    <TextView
+        android:id="@+id/empty_apps"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="132dp"
+        android:gravity="center"
+        android:padding="24dp"
+        android:text="@string/no_approved_apps"
+        android:visibility="gone" />
 
     <ListView
         android:id="@+id/list"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginTop="60dp"
+        android:layout_marginTop="116dp"
         android:cacheColorHint="@android:color/transparent"
         android:divider="@null"
         android:fastScrollEnabled="true"
         android:listSelector="?android:attr/selectableItemBackground"
-        tools:listitem="@layout/model"/>
+        tools:listitem="@layout/model" />
 
     <ImageView
         android:id="@+id/clear_filter"
@@ -41,6 +67,6 @@
         android:scaleType="center"
         android:src="@android:drawable/ic_menu_close_clear_cancel"
         android:visibility="gone"
-        tools:visibility="visible"/>
+        tools:visibility="visible" />
 
 </merge>

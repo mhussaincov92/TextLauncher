@@ -1,0 +1,187 @@
+package ademar.textlauncher.guardian;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.net.http.SslError;
+import android.os.Bundle;
+import android.view.View;
+import android.webkit.CookieManager;
+import android.webkit.DownloadListener;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+
+/** Offline-configured list of parent-approved HTTPS learning sites. */
+public final class LearningSitesActivity extends Activity {
+    private GuardianPreferences preferences;
+    private LinearLayout root;
+    private WebView webView;
+    private boolean showingPage;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        preferences = new GuardianPreferences(this);
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Color.WHITE);
+        setContentView(root);
+        showDomainPicker();
+    }
+
+    private void showDomainPicker() {
+        showingPage = false;
+        root.removeAllViews();
+
+        TextView heading = new TextView(this);
+        heading.setText(R.string.learning_sites);
+        heading.setTextSize(22f);
+        heading.setTextColor(Color.BLACK);
+        heading.setPadding(18, 18, 18, 12);
+        root.addView(heading);
+
+        List<String> domains = new ArrayList<>(preferences.getAllowedDomains());
+        Collections.sort(domains);
+        if (domains.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(R.string.no_sites);
+            empty.setTextColor(Color.BLACK);
+            empty.setPadding(18, 18, 18, 18);
+            root.addView(empty);
+            return;
+        }
+
+        for (String domain : domains) {
+            Button button = new Button(this);
+            button.setText(getString(R.string.open_learning_site, domain));
+            button.setAllCaps(false);
+            button.setContentDescription(getString(R.string.open_learning_site, domain));
+            button.setOnClickListener(view -> openDomain(domain));
+            root.addView(button, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+
+        Button back = new Button(this);
+        back.setText(R.string.back_to_apps);
+        back.setAllCaps(false);
+        back.setOnClickListener(view -> finish());
+        root.addView(back);
+    }
+
+    private void openDomain(String domain) {
+        String url = "https://" + domain + "/";
+        if (!GuardianWebsiteAllowlist.isAllowedHttpsNavigation(url, preferences.getAllowedDomains())) {
+            showBlockedMessage();
+            return;
+        }
+
+        showingPage = true;
+        root.removeAllViews();
+
+        Button sitesButton = new Button(this);
+        sitesButton.setText(R.string.all_learning_sites);
+        sitesButton.setAllCaps(false);
+        sitesButton.setOnClickListener(view -> showDomainPicker());
+        root.addView(sitesButton);
+
+        if (webView == null) {
+            webView = createWebView();
+        } else if (webView.getParent() != null) {
+            ((android.view.ViewGroup) webView.getParent()).removeView(webView);
+        }
+        root.addView(webView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        webView.loadUrl(url);
+    }
+
+    private WebView createWebView() {
+        WebView view = new WebView(this);
+        view.setContentDescription(getString(R.string.learning_site_page));
+        WebSettings settings = view.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
+        settings.setAllowFileAccessFromFileURLs(false);
+        settings.setAllowUniversalAccessFromFileURLs(false);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        settings.setSupportMultipleWindows(false);
+        settings.setJavaScriptCanOpenWindowsAutomatically(false);
+        settings.setGeolocationEnabled(false);
+        settings.setSafeBrowsingEnabled(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
+
+        view.setWebChromeClient(new WebChromeClient());
+        view.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
+                if (!request.isForMainFrame()) {
+                    return false;
+                }
+                return !isApproved(request.getUrl().toString());
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView webView, String url) {
+                return !isApproved(url);
+            }
+
+            @Override
+            public void onReceivedSslError(WebView webView, SslErrorHandler handler, SslError error) {
+                handler.cancel();
+                Toast.makeText(LearningSitesActivity.this, R.string.website_certificate_error,
+                        Toast.LENGTH_LONG).show();
+            }
+        });
+        view.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
+                Toast.makeText(this, R.string.downloads_disabled, Toast.LENGTH_SHORT).show());
+        return view;
+    }
+
+    private boolean isApproved(String url) {
+        boolean allowed = GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                url, preferences.getAllowedDomains());
+        if (!allowed) {
+            Toast.makeText(this, R.string.blocked_site, Toast.LENGTH_LONG).show();
+        }
+        return allowed;
+    }
+
+    private void showBlockedMessage() {
+        Toast.makeText(this, R.string.blocked_site, Toast.LENGTH_LONG).show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (showingPage && webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else if (showingPage) {
+            showDomainPicker();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.destroy();
+            webView = null;
+        }
+        super.onDestroy();
+    }
+}

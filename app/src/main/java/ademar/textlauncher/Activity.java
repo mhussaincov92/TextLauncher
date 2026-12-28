@@ -1,6 +1,9 @@
 package ademar.textlauncher;
 
+import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
+import android.content.ClipboardManager;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -11,13 +14,17 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.Editable;
+import android.text.InputType;
 import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,7 +32,16 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+
+import ademar.textlauncher.guardian.GuardianDevicePolicy;
+import ademar.textlauncher.guardian.GuardianPreferences;
+import ademar.textlauncher.guardian.GuardianWebsiteAllowlist;
+import ademar.textlauncher.guardian.LearningSitesActivity;
 
 import static android.content.Intent.ACTION_MAIN;
 import static android.content.Intent.ACTION_PACKAGE_ADDED;
@@ -43,25 +59,23 @@ public final class Activity extends android.app.Activity implements
         View.OnClickListener {
 
     private final Adapter adapter = new Adapter();
+
     private EditText filter;
     private ImageView clear;
+    private TextView learningSitesButton;
+    private TextView emptyApps;
     private BroadcastReceiver broadcastReceiver;
+    private GuardianPreferences guardianPreferences;
+    private GuardianDevicePolicy devicePolicy;
+    private List<Model> availableApps = new ArrayList<>();
+    private boolean parentMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity);
-        update();
-
-        ListView list = findViewById(R.id.list);
-        filter = findViewById(R.id.filter);
-        clear = findViewById(R.id.clear_filter);
-        list.setAdapter(adapter);
-        list.setOnItemClickListener(this);
-        list.setOnItemLongClickListener(this);
-        filter.addTextChangedListener(this);
-        filter.setOnEditorActionListener(this);
-        clear.setOnClickListener(this);
+        guardianPreferences = new GuardianPreferences(this);
+        devicePolicy = new GuardianDevicePolicy(this);
+        bindChildScreen();
 
         IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(ACTION_PACKAGE_ADDED);
@@ -72,14 +86,27 @@ public final class Activity extends android.app.Activity implements
         broadcastReceiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                update();
+                refreshAvailableApps();
             }
         };
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(broadcastReceiver, intentFilter, Context.RECEIVER_NOT_EXPORTED);
         } else {
             registerReceiver(broadcastReceiver, intentFilter);
+        }
+
+        if (!guardianPreferences.isParentPinConfigured()) {
+            showInitialPinSetup();
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!parentMode && guardianPreferences != null
+                && guardianPreferences.isChildModeEnabled() && devicePolicy.isDeviceOwner()) {
+            devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages());
+            devicePolicy.startLockTaskIfPermitted(this);
         }
     }
 
@@ -93,6 +120,8 @@ public final class Activity extends android.app.Activity implements
 
     @Override
     public void onBackPressed() {
+        // Keep the child launcher as the landing screen. The parent can unlock
+        // through the long-press PIN prompt.
     }
 
     @Override
@@ -123,30 +152,64 @@ public final class Activity extends android.app.Activity implements
 
     @Override
     public void onItemClick(AdapterView<?> parent, View view, int index, long id) {
+        if (parentMode) {
+            return;
+        }
+        Model app = adapter.getItem(index);
+        if (!guardianPreferences.getApprovedAppPackages().contains(app.packageName)) {
+            Toast.makeText(this, R.string.parent_approval_required, Toast.LENGTH_SHORT).show();
+            return;
+        }
         hideKeyboard();
         try {
-            startActivity(getPackageManager().getLaunchIntentForPackage(adapter.getItem(index).packageName));
+            Intent launchIntent = getPackageManager().getLaunchIntentForPackage(app.packageName);
+            if (launchIntent == null) {
+                Toast.makeText(this, R.string.app_unavailable, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            startActivity(launchIntent);
         } catch (Exception e) {
-            Toast.makeText(this, e.getLocalizedMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.app_unavailable, Toast.LENGTH_SHORT).show();
         }
     }
 
     @Override
     public boolean onItemLongClick(AdapterView<?> parent, View view, int index, long id) {
         hideKeyboard();
-        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
-        intent.setData(Uri.fromParts("package", adapter.getItem(index).packageName, null));
-        try {
-            startActivity(intent);
-        } catch (Exception e) {
-            Toast.makeText(this, adapter.getItem(index).packageName, Toast.LENGTH_SHORT).show();
-        }
+        Toast.makeText(this, R.string.app_details_parent_only, Toast.LENGTH_SHORT).show();
         return true;
     }
 
     @Override
     public boolean onEditorAction(TextView textView, int actionId, KeyEvent event) {
         return actionId == IME_ACTION_SEARCH && hideKeyboard();
+    }
+
+    private void bindChildScreen() {
+        parentMode = false;
+        setContentView(R.layout.activity);
+
+        ListView list = findViewById(R.id.list);
+        filter = findViewById(R.id.filter);
+        clear = findViewById(R.id.clear_filter);
+        learningSitesButton = findViewById(R.id.learning_sites);
+        emptyApps = findViewById(R.id.empty_apps);
+
+        list.setAdapter(adapter);
+        list.setEmptyView(emptyApps);
+        list.setOnItemClickListener(this);
+        list.setOnItemLongClickListener(this);
+        filter.addTextChangedListener(this);
+        filter.setOnEditorActionListener(this);
+        filter.setContentDescription(getString(R.string.parent_search_description));
+        filter.setOnLongClickListener(view -> {
+            showParentPinDialog();
+            return true;
+        });
+        clear.setOnClickListener(this);
+        learningSitesButton.setOnClickListener(view -> openLearningSites());
+
+        refreshAvailableApps();
     }
 
     private boolean hideKeyboard() {
@@ -165,20 +228,314 @@ public final class Activity extends android.app.Activity implements
         hideKeyboard();
     }
 
-    private void update() {
-        clearSearch();
+    private void refreshAvailableApps() {
         PackageManager packageManager = getPackageManager();
         Intent intent = new Intent(ACTION_MAIN, null);
         intent.addCategory(CATEGORY_LAUNCHER);
-        List<ResolveInfo> availableActivities = packageManager.queryIntentActivities(intent, 0);
-        ArrayList<Model> models = new ArrayList<>();
+        List<ResolveInfo> activities = packageManager.queryIntentActivities(intent, 0);
+        LinkedHashMap<String, Model> uniqueApps = new LinkedHashMap<>();
         long id = 0;
-        for (ResolveInfo info : availableActivities) {
-            // The fork has a new application id so it can coexist with upstream.
-            if (getPackageName().equalsIgnoreCase(info.activityInfo.packageName)) continue;
-            models.add(new Model(++id, info.loadLabel(packageManager).toString(), info.activityInfo.packageName));
+        for (ResolveInfo info : activities) {
+            String packageName = info.activityInfo.packageName;
+            if (getPackageName().equalsIgnoreCase(packageName) || uniqueApps.containsKey(packageName)) {
+                continue;
+            }
+            uniqueApps.put(packageName, new Model(++id,
+                    info.loadLabel(packageManager).toString(), packageName));
         }
-        Collections.sort(models, this);
-        adapter.update(models);
+        availableApps = new ArrayList<>(uniqueApps.values());
+        Collections.sort(availableApps, this);
+        updateVisibleApps();
+    }
+
+    private void updateVisibleApps() {
+        if (filter != null) {
+            clearSearch();
+        }
+        Set<String> approved = guardianPreferences.getApprovedAppPackages();
+        List<Model> visible = new ArrayList<>();
+        for (Model app : availableApps) {
+            if (parentMode || approved.contains(app.packageName)) {
+                visible.add(app);
+            }
+        }
+        adapter.update(visible);
+
+        if (learningSitesButton != null) {
+            boolean hasSites = !guardianPreferences.getAllowedDomains().isEmpty();
+            learningSitesButton.setVisibility(hasSites ? View.VISIBLE : View.GONE);
+            ViewGroup.LayoutParams raw = findViewById(R.id.list).getLayoutParams();
+            if (raw instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) raw;
+                params.topMargin = hasSites ? dp(116) : dp(60);
+                findViewById(R.id.list).setLayoutParams(params);
+            }
+        }
+    }
+
+    private int dp(int value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void showInitialPinSetup() {
+        parentMode = true;
+        EditText first = pinField();
+        EditText confirm = pinField();
+        LinearLayout fields = dialogFields();
+        fields.addView(first);
+        fields.addView(confirm);
+        first.setHint(R.string.new_parent_pin);
+        confirm.setHint(R.string.confirm_parent_pin);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.create_parent_pin)
+                .setMessage(R.string.create_parent_pin_message)
+                .setView(fields)
+                .setPositiveButton(R.string.save_pin, null)
+                .setCancelable(false)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String value = first.getText().toString();
+            if (!value.matches("[0-9]{6,12}")) {
+                first.setError(getString(R.string.pin_must_be_six_digits));
+                return;
+            }
+            if (!value.equals(confirm.getText().toString())) {
+                confirm.setError(getString(R.string.pin_entries_do_not_match));
+                return;
+            }
+            guardianPreferences.setParentPin(value);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.show();
+    }
+
+    private EditText pinField() {
+        EditText field = new EditText(this);
+        field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        field.setSingleLine(true);
+        field.setPadding(dp(12), dp(8), dp(12), dp(8));
+        return field;
+    }
+
+    private LinearLayout dialogFields() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(20), dp(8), dp(20), dp(8));
+        return layout;
+    }
+
+    private void showParentPinDialog() {
+        if (!guardianPreferences.isParentPinConfigured()) {
+            showInitialPinSetup();
+            return;
+        }
+        EditText pin = pinField();
+        pin.setHint(R.string.parent_pin);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.parent_controls)
+                .setView(padded(pin))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.unlock, null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (guardianPreferences.getPinLockoutRemainingMillis() > 0L) {
+                Toast.makeText(this, R.string.pin_temporarily_locked, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (!guardianPreferences.verifyParentPin(pin.getText().toString())) {
+                pin.setError(getString(R.string.incorrect_parent_pin));
+                if (guardianPreferences.getPinLockoutRemainingMillis() > 0L) {
+                    Toast.makeText(this, R.string.pin_temporarily_locked, Toast.LENGTH_LONG).show();
+                }
+                return;
+            }
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.show();
+    }
+
+    private View padded(View child) {
+        LinearLayout layout = dialogFields();
+        layout.addView(child);
+        return layout;
+    }
+
+    private void showParentSettings() {
+        parentMode = true;
+        refreshAvailableApps();
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(18), dp(18), dp(18), dp(18));
+
+        TextView heading = new TextView(this);
+        heading.setText(R.string.parent_controls);
+        heading.setTextSize(24f);
+        heading.setPadding(0, 0, 0, dp(12));
+        root.addView(heading);
+
+        TextView summary = new TextView(this);
+        summary.setText(getString(R.string.parent_summary,
+                guardianPreferences.getApprovedAppPackages().size(),
+                guardianPreferences.getAllowedDomains().size()));
+        summary.setTextSize(16f);
+        summary.setPadding(0, 0, 0, dp(14));
+        root.addView(summary);
+
+        addAdminButton(root, getString(R.string.choose_approved_apps), this::showApprovedAppsEditor);
+        addAdminButton(root, getString(R.string.edit_learning_sites), this::showWebsiteEditor);
+        addAdminButton(root, getString(R.string.change_parent_pin), this::showChangePinDialog);
+
+        TextView timeNote = new TextView(this);
+        timeNote.setText(R.string.time_limits_next_stage);
+        timeNote.setPadding(0, dp(12), 0, dp(12));
+        root.addView(timeNote);
+
+        TextView ownerStatus = new TextView(this);
+        ownerStatus.setText(devicePolicy.isDeviceOwner()
+                ? R.string.device_owner_active
+                : R.string.device_owner_not_active);
+        ownerStatus.setPadding(0, dp(8), 0, dp(8));
+        root.addView(ownerStatus);
+
+        Button done = addAdminButton(root, getString(R.string.done_parent_controls), this::bindChildScreen);
+        done.setContentDescription(getString(R.string.done_parent_controls));
+        setContentView(root);
+    }
+
+    private Button addAdminButton(LinearLayout root, String label, Runnable action) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setOnClickListener(view -> action.run());
+        root.addView(button, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return button;
+    }
+
+    private void showApprovedAppsEditor() {
+        refreshAvailableApps();
+        if (availableApps.isEmpty()) {
+            Toast.makeText(this, R.string.no_launchable_apps, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[availableApps.size()];
+        boolean[] checked = new boolean[availableApps.size()];
+        Set<String> selected = guardianPreferences.getApprovedAppPackages();
+        for (int i = 0; i < availableApps.size(); i++) {
+            Model app = availableApps.get(i);
+            labels[i] = app.label;
+            checked[i] = selected.contains(app.packageName);
+        }
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.choose_approved_apps)
+                .setMultiChoiceItems(labels, checked, (which, isChecked) -> {
+                    String packageName = availableApps.get(which).packageName;
+                    if (isChecked) selected.add(packageName); else selected.remove(packageName);
+                })
+                .setPositiveButton(R.string.save_approved_apps, (d, which) -> {
+                    guardianPreferences.setApprovedAppPackages(selected);
+                    showParentSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
+    private void showWebsiteEditor() {
+        EditText editor = new EditText(this);
+        editor.setSingleLine(false);
+        editor.setMinLines(4);
+        editor.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        editor.setHint(R.string.website_hosts_hint);
+        StringBuilder existing = new StringBuilder();
+        for (String domain : guardianPreferences.getAllowedDomains()) {
+            if (existing.length() > 0) existing.append('\n');
+            existing.append(domain);
+        }
+        editor.setText(existing.toString());
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.edit_learning_sites)
+                .setMessage(R.string.website_hosts_help)
+                .setView(padded(editor))
+                .setPositiveButton(R.string.save_websites, null)
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            Set<String> domains = new LinkedHashSet<>();
+            List<String> invalid = new ArrayList<>();
+            String[] entries = editor.getText().toString().split("[,\\r\\n]+");
+            for (String entry : entries) {
+                if (entry.trim().isEmpty()) continue;
+                String normalized = GuardianWebsiteAllowlist.normalizeDomain(entry);
+                if (normalized == null) invalid.add(entry.trim());
+                else domains.add(normalized);
+            }
+            if (!invalid.isEmpty()) {
+                editor.setError(getString(R.string.invalid_website_hosts, invalid.get(0)));
+                return;
+            }
+            guardianPreferences.setAllowedDomains(domains);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
+    private void showChangePinDialog() {
+        EditText oldPin = pinField();
+        EditText newPin = pinField();
+        EditText confirm = pinField();
+        oldPin.setHint(R.string.current_parent_pin);
+        newPin.setHint(R.string.new_parent_pin);
+        confirm.setHint(R.string.confirm_parent_pin);
+        LinearLayout fields = dialogFields();
+        fields.addView(oldPin);
+        fields.addView(newPin);
+        fields.addView(confirm);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.change_parent_pin)
+                .setView(fields)
+                .setPositiveButton(R.string.save_pin, null)
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (!guardianPreferences.verifyParentPin(oldPin.getText().toString())) {
+                oldPin.setError(getString(R.string.incorrect_parent_pin));
+                return;
+            }
+            String value = newPin.getText().toString();
+            if (!value.matches("[0-9]{6,12}")) {
+                newPin.setError(getString(R.string.pin_must_be_six_digits));
+                return;
+            }
+            if (!value.equals(confirm.getText().toString())) {
+                confirm.setError(getString(R.string.pin_entries_do_not_match));
+                return;
+            }
+            guardianPreferences.setParentPin(value);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
+    private void openLearningSites() {
+        if (guardianPreferences.getAllowedDomains().isEmpty()) {
+            Toast.makeText(this, R.string.no_sites, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startActivity(new Intent(this, LearningSitesActivity.class));
     }
 }

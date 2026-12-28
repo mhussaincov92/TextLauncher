@@ -1,0 +1,144 @@
+package ademar.textlauncher.guardian;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.util.Base64;
+
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
+/** Private, offline-only parent settings. No network or account is involved. */
+public final class GuardianPreferences {
+    private static final String FILE = "little_guardian_parent_settings";
+    private static final String KEY_PIN_SALT = "parent_pin_salt";
+    private static final String KEY_PIN_HASH = "parent_pin_hash";
+    private static final String KEY_PIN_FAILURES = "pin_failures";
+    private static final String KEY_PIN_LOCKOUT = "pin_lockout_until";
+    private static final String KEY_ALLOWED_APPS = "approved_app_packages";
+    private static final String KEY_ALLOWED_DOMAINS = "approved_domains";
+    private static final String KEY_CHILD_MODE = "child_mode_enabled";
+    private static final int PIN_ITERATIONS = 120_000;
+    private static final int PIN_BITS = 256;
+    private static final long LOCKOUT_MILLIS = 30_000L;
+
+    private final SharedPreferences preferences;
+
+    public GuardianPreferences(Context context) {
+        preferences = context.getApplicationContext()
+                .getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+    public boolean isParentPinConfigured() {
+        return preferences.contains(KEY_PIN_SALT) && preferences.contains(KEY_PIN_HASH);
+    }
+
+    public void setParentPin(String pin) {
+        if (pin == null || !pin.matches("[0-9]{6,12}")) {
+            throw new IllegalArgumentException("Parent PIN must contain 6 to 12 digits");
+        }
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        byte[] hash = derivePinHash(pin, salt);
+        preferences.edit()
+                .putString(KEY_PIN_SALT, Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString(KEY_PIN_HASH, Base64.encodeToString(hash, Base64.NO_WRAP))
+                .remove(KEY_PIN_FAILURES)
+                .remove(KEY_PIN_LOCKOUT)
+                .apply();
+    }
+
+    public boolean verifyParentPin(String pin) {
+        if (!isParentPinConfigured() || pin == null) {
+            return false;
+        }
+        long lockoutUntil = preferences.getLong(KEY_PIN_LOCKOUT, 0L);
+        if (System.currentTimeMillis() < lockoutUntil) {
+            return false;
+        }
+
+        byte[] salt = Base64.decode(preferences.getString(KEY_PIN_SALT, ""), Base64.NO_WRAP);
+        byte[] expected = Base64.decode(preferences.getString(KEY_PIN_HASH, ""), Base64.NO_WRAP);
+        byte[] actual = derivePinHash(pin, salt);
+        boolean matches = MessageDigest.isEqual(expected, actual);
+
+        if (matches) {
+            preferences.edit().remove(KEY_PIN_FAILURES).remove(KEY_PIN_LOCKOUT).apply();
+        } else {
+            int failures = preferences.getInt(KEY_PIN_FAILURES, 0) + 1;
+            SharedPreferences.Editor editor = preferences.edit().putInt(KEY_PIN_FAILURES, failures);
+            if (failures >= 5) {
+                editor.putLong(KEY_PIN_LOCKOUT, System.currentTimeMillis() + LOCKOUT_MILLIS);
+                editor.putInt(KEY_PIN_FAILURES, 0);
+            }
+            editor.apply();
+        }
+        return matches;
+    }
+
+    public long getPinLockoutRemainingMillis() {
+        return Math.max(0L, preferences.getLong(KEY_PIN_LOCKOUT, 0L) - System.currentTimeMillis());
+    }
+
+    private static byte[] derivePinHash(String pin, byte[] salt) {
+        PBEKeySpec spec = new PBEKeySpec(pin.toCharArray(), salt, PIN_ITERATIONS, PIN_BITS);
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(spec).getEncoded();
+        } catch (Exception exception) {
+            throw new IllegalStateException("Could not protect the parent PIN", exception);
+        } finally {
+            spec.clearPassword();
+        }
+    }
+
+    public Set<String> getApprovedAppPackages() {
+        Set<String> stored = preferences.getStringSet(KEY_ALLOWED_APPS, Collections.<String>emptySet());
+        return new HashSet<>(stored);
+    }
+
+    public void setApprovedAppPackages(Collection<String> packageNames) {
+        Set<String> safeCopy = new HashSet<>();
+        if (packageNames != null) {
+            for (String name : packageNames) {
+                if (name != null && !name.trim().isEmpty()) {
+                    safeCopy.add(name.trim());
+                }
+            }
+        }
+        preferences.edit().putStringSet(KEY_ALLOWED_APPS, safeCopy).apply();
+    }
+
+    public Set<String> getAllowedDomains() {
+        Set<String> stored = preferences.getStringSet(KEY_ALLOWED_DOMAINS, Collections.<String>emptySet());
+        return new HashSet<>(stored);
+    }
+
+    public void setAllowedDomains(Collection<String> domains) {
+        Set<String> normalized = new HashSet<>();
+        if (domains != null) {
+            for (String domain : domains) {
+                String safeDomain = GuardianWebsiteAllowlist.normalizeDomain(domain);
+                if (safeDomain == null) {
+                    throw new IllegalArgumentException("Invalid website host: " + domain);
+                }
+                normalized.add(safeDomain);
+            }
+        }
+        preferences.edit().putStringSet(KEY_ALLOWED_DOMAINS, normalized).apply();
+    }
+
+    public boolean isChildModeEnabled() {
+        return preferences.getBoolean(KEY_CHILD_MODE, false);
+    }
+
+    public void setChildModeEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_CHILD_MODE, enabled).apply();
+    }
+}
