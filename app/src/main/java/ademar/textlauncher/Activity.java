@@ -43,6 +43,7 @@ import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianWebsiteAllowlist;
 import ademar.textlauncher.guardian.GuardianUsageStatsReader;
 import ademar.textlauncher.guardian.GuardianTimeBudget;
+import ademar.textlauncher.guardian.GuardianUsageMonitorService;
 import ademar.textlauncher.guardian.LearningSitesActivity;
 
 import static android.content.Intent.ACTION_MAIN;
@@ -110,8 +111,10 @@ public final class Activity extends android.app.Activity implements
         super.onResume();
         if (!parentMode && guardianPreferences != null
                 && guardianPreferences.isChildModeEnabled() && devicePolicy.isDeviceOwner()) {
-            devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages());
-            devicePolicy.startLockTaskIfPermitted(this);
+            if (devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {
+                GuardianUsageMonitorService.start(this);
+                devicePolicy.startLockTaskIfPermitted(this);
+            }
         }
         updateUsageStatus();
     }
@@ -375,6 +378,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showParentSettings() {
         parentMode = true;
+        pauseChildModeForParent();
         refreshAvailableApps();
 
         LinearLayout root = new LinearLayout(this);
@@ -420,9 +424,62 @@ public final class Activity extends android.app.Activity implements
         ownerStatus.setPadding(0, dp(8), 0, dp(8));
         root.addView(ownerStatus);
 
-        Button done = addAdminButton(root, getString(R.string.done_parent_controls), this::bindChildScreen);
-        done.setContentDescription(getString(R.string.done_parent_controls));
+        if (devicePolicy.isDeviceOwner()) {
+            addAdminButton(root, getString(R.string.start_child_mode), this::startProtectedChildMode);
+        } else {
+            addAdminButton(root, getString(R.string.preview_child_launcher), this::bindChildScreen);
+        }
         setContentView(root);
+    }
+
+    private void pauseChildModeForParent() {
+        if (guardianPreferences == null || !guardianPreferences.isChildModeEnabled()) {
+            return;
+        }
+        guardianPreferences.setChildModeEnabled(false);
+        GuardianUsageMonitorService.stop(this);
+        if (devicePolicy.isDeviceOwner()) {
+            devicePolicy.pauseChildModeForParent(this, guardianPreferences.getApprovedAppPackages());
+        }
+    }
+
+    private void startProtectedChildMode() {
+        if (!devicePolicy.isDeviceOwner()) {
+            Toast.makeText(this, R.string.device_owner_not_active, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!guardianPreferences.isDailyTimeLimitEnabled()) {
+            Toast.makeText(this, R.string.child_mode_requires_time_limit, Toast.LENGTH_LONG).show();
+            showDailyTimeLimitDialog();
+            return;
+        }
+        if (!usageStatsReader.hasUsageAccess()) {
+            Toast.makeText(this, R.string.usage_access_required, Toast.LENGTH_LONG).show();
+            openUsageAccessSettings();
+            return;
+        }
+        if (guardianPreferences.getApprovedAppPackages().isEmpty()
+                && guardianPreferences.getAllowedDomains().isEmpty()) {
+            Toast.makeText(this, R.string.child_mode_needs_approved_content, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (!devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {
+            Toast.makeText(this, R.string.child_mode_policy_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        guardianPreferences.setChildModeEnabled(true);
+        try {
+            GuardianUsageMonitorService.start(this);
+            bindChildScreen();
+            devicePolicy.startLockTaskIfPermitted(this);
+        } catch (RuntimeException exception) {
+            guardianPreferences.setChildModeEnabled(false);
+            GuardianUsageMonitorService.stop(this);
+            devicePolicy.pauseChildModeForParent(this, guardianPreferences.getApprovedAppPackages());
+            Toast.makeText(this, R.string.child_mode_start_failed, Toast.LENGTH_LONG).show();
+        }
     }
 
     private Button addAdminButton(LinearLayout root, String label, Runnable action) {

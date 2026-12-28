@@ -7,16 +7,28 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.os.Build;
+import android.os.UserManager;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Explicit wrapper for the Android Device Owner multi-app kiosk APIs.
- * It is deliberately not called automatically during app startup.
+ * Device Owner policy application. These methods are inert until the app is
+ * explicitly provisioned as Device Owner and the parent starts child mode.
  */
 public final class GuardianDevicePolicy {
+    private static final String[] CHILD_MODE_RESTRICTIONS = new String[] {
+            UserManager.DISALLOW_INSTALL_APPS,
+            UserManager.DISALLOW_UNINSTALL_APPS,
+            UserManager.DISALLOW_APPS_CONTROL,
+            UserManager.DISALLOW_DEBUGGING_FEATURES,
+            UserManager.DISALLOW_ADD_USER,
+            UserManager.DISALLOW_FACTORY_RESET,
+            UserManager.DISALLOW_CONFIG_DATE_TIME
+    };
+
     private final Context context;
     private final DevicePolicyManager dpm;
     private final ActivityManager activityManager;
@@ -44,28 +56,89 @@ public final class GuardianDevicePolicy {
             return false;
         }
 
-        LinkedHashSet<String> lockTaskPackages = new LinkedHashSet<>();
-        lockTaskPackages.add(context.getPackageName());
-        lockTaskPackages.addAll(approvedPackages);
-        lockTaskPackages.add("com.android.systemui");
-        lockTaskPackages.add("com.android.permissioncontroller");
-        lockTaskPackages.add("com.google.android.permissioncontroller");
+        try {
+            LinkedHashSet<String> lockTaskPackages = new LinkedHashSet<>();
+            lockTaskPackages.add(context.getPackageName());
+            for (String packageName : approvedPackages) {
+                if (isInstalled(packageName)) {
+                    lockTaskPackages.add(packageName);
+                }
+            }
+            addIfInstalled(lockTaskPackages, "com.android.systemui");
+            addIfInstalled(lockTaskPackages, "com.android.permissioncontroller");
+            addIfInstalled(lockTaskPackages, "com.google.android.permissioncontroller");
 
-        dpm.setLockTaskPackages(admin, lockTaskPackages.toArray(new String[0]));
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
+            dpm.setLockTaskPackages(admin, lockTaskPackages.toArray(new String[0]));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
+            }
+            dpm.setStatusBarDisabled(admin, true);
+            dpm.setUninstallBlocked(admin, context.getPackageName(), true);
+
+            for (String restriction : CHILD_MODE_RESTRICTIONS) {
+                dpm.addUserRestriction(admin, restriction);
+            }
+
+            IntentFilter homeFilter = new IntentFilter(Intent.ACTION_MAIN);
+            homeFilter.addCategory(Intent.CATEGORY_HOME);
+            homeFilter.addCategory(Intent.CATEGORY_DEFAULT);
+            dpm.addPersistentPreferredActivity(
+                    admin,
+                    homeFilter,
+                    new ComponentName(context, ademar.textlauncher.Activity.class)
+            );
+            return true;
+        } catch (RuntimeException exception) {
+            // Fail safe: undo any partial policy set before reporting failure.
+            pauseChildModeForParent(null, approvedPackages);
+            return false;
         }
-        dpm.setStatusBarDisabled(admin, true);
+    }
 
-        IntentFilter homeFilter = new IntentFilter(Intent.ACTION_MAIN);
-        homeFilter.addCategory(Intent.CATEGORY_HOME);
-        homeFilter.addCategory(Intent.CATEGORY_DEFAULT);
-        dpm.addPersistentPreferredActivity(
-                admin,
-                homeFilter,
-                new ComponentName(context, ademar.textlauncher.Activity.class)
-        );
-        return true;
+    public String[] setApprovedAppsSuspended(Set<String> approvedPackages, boolean suspended) {
+        if (!isDeviceOwner() || approvedPackages == null || dpm == null) {
+            return approvedPackages == null ? new String[0] : approvedPackages.toArray(new String[0]);
+        }
+
+        LinkedHashSet<String> candidates = new LinkedHashSet<>();
+        for (String packageName : approvedPackages) {
+            if (packageName != null
+                    && !packageName.equals(context.getPackageName())
+                    && isInstalled(packageName)) {
+                candidates.add(packageName);
+            }
+        }
+        if (candidates.isEmpty()) {
+            return new String[0];
+        }
+
+        try {
+            return dpm.setPackagesSuspended(admin, candidates.toArray(new String[0]), suspended);
+        } catch (RuntimeException exception) {
+            return candidates.toArray(new String[0]);
+        }
+    }
+
+    public boolean pauseChildModeForParent(Activity activity, Set<String> approvedPackages) {
+        if (!isDeviceOwner() || dpm == null) {
+            return false;
+        }
+
+        setApprovedAppsSuspended(approvedPackages, false);
+        try {
+            for (String restriction : CHILD_MODE_RESTRICTIONS) {
+                dpm.clearUserRestriction(admin, restriction);
+            }
+            dpm.setStatusBarDisabled(admin, false);
+            dpm.setLockTaskPackages(admin, new String[] { context.getPackageName() });
+            if (activity != null && activityManager != null
+                    && activityManager.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE) {
+                activity.stopLockTask();
+            }
+            return true;
+        } catch (RuntimeException exception) {
+            return false;
+        }
     }
 
     public boolean isPackageAllowedInLockTask(String packageName) {
@@ -80,17 +153,29 @@ public final class GuardianDevicePolicy {
                 || activityManager.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE) {
             return false;
         }
-        activity.startLockTask();
-        return true;
-    }
-
-    /** Restore status bar and the previous HOME resolution without removing Device Owner. */
-    public boolean restoreNormalHomeAndStatusBar() {
-        if (!isDeviceOwner()) {
+        try {
+            activity.startLockTask();
+            return true;
+        } catch (RuntimeException exception) {
             return false;
         }
-        dpm.setStatusBarDisabled(admin, false);
-        dpm.clearPackagePersistentPreferredActivities(admin, context.getPackageName());
-        return true;
+    }
+
+    private void addIfInstalled(Set<String> packages, String packageName) {
+        if (isInstalled(packageName)) {
+            packages.add(packageName);
+        }
+    }
+
+    private boolean isInstalled(String packageName) {
+        if (packageName == null || packageName.trim().isEmpty()) {
+            return false;
+        }
+        try {
+            context.getPackageManager().getApplicationInfo(packageName, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException exception) {
+            return false;
+        }
     }
 }

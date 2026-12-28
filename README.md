@@ -17,7 +17,7 @@ Primary test device: Unisoc M7152P_EEA, Android 12 (API 31), 32-bit ARM userspac
 
 This branch now includes first-run parent PIN setup (salted PBKDF2 hash and short lockout after repeated failures), parent app approval, an HTTPS learning-sites browser, and the initial Device Owner foundations.
 
-Daily time measurement now uses Android Usage Access for approved apps and records time spent in the built-in learning-sites browser. Usage Access is a separate Android Settings grant; declaring the permission does not grant it. This branch measures and gates launcher/browser entry, but automatic suspension of already-running apps at the daily limit and the final Device Owner recovery flow are still being implemented. Do not assign Device Owner or enable kiosk policies from this build.
+Daily time measurement uses Android Usage Access for approved apps and records time spent in the built-in learning-sites browser. When Device Owner is active and the parent explicitly starts child mode, a visible foreground service checks the allowance and suspends approved apps when it is exhausted. Usage Access is a separate Android Settings grant; declaring the permission does not grant it. Device Owner policies are not activated automatically by installation. The parent can pause child mode from the PIN-protected parent screen. Runtime enforcement and the complete Device Owner removal/recovery route still require real-device testing. Do not provision Device Owner on the tablet until that recovery route has been verified.
 
 ## Separate install identity
 

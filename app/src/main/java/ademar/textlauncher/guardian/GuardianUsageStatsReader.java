@@ -1,19 +1,19 @@
 package ademar.textlauncher.guardian;
 
 import android.app.AppOpsManager;
-import android.app.usage.UsageStats;
+import android.app.usage.UsageEvents;
 import android.app.usage.UsageStatsManager;
 import android.content.Context;
+import android.os.Build;
 import android.os.Process;
 
 import java.util.Calendar;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 
-/** Reads only daily foreground time for parent-approved application packages. */
+/** Reads only foreground usage for parent-approved application packages. */
 public final class GuardianUsageStatsReader {
+    private static final long LOOKBACK_MILLIS = 24L * 60L * 60L * 1000L;
+
     private final Context context;
     private final AppOpsManager appOps;
     private final UsageStatsManager usageStatsManager;
@@ -42,8 +42,8 @@ public final class GuardianUsageStatsReader {
     }
 
     /**
-     * Returns milliseconds used today by approved apps, or -1 when Usage Access
-     * is not available. A negative result must never be treated as zero usage.
+     * Returns milliseconds used today by approved apps, including the current
+     * foreground session, or -1 when Usage Access is unavailable.
      */
     public long getApprovedAppUsageMillisToday(Set<String> approvedPackages) {
         if (!hasUsageAccess() || usageStatsManager == null) {
@@ -58,42 +58,73 @@ public final class GuardianUsageStatsReader {
         start.set(Calendar.MINUTE, 0);
         start.set(Calendar.SECOND, 0);
         start.set(Calendar.MILLISECOND, 0);
+        long dayStart = start.getTimeInMillis();
+        long now = System.currentTimeMillis();
+        long queryStart = Math.max(0L, dayStart - LOOKBACK_MILLIS);
 
-        List<UsageStats> stats;
+        UsageEvents events;
         try {
-            stats = usageStatsManager.queryUsageStats(
-                    UsageStatsManager.INTERVAL_DAILY,
-                    start.getTimeInMillis(),
-                    System.currentTimeMillis()
-            );
+            events = usageStatsManager.queryEvents(queryStart, now);
         } catch (SecurityException exception) {
             return -1L;
         }
-        if (stats == null) {
+        if (events == null) {
             return -1L;
         }
 
-        // Keep the highest daily total per package in case the platform returns
-        // overlapping daily buckets for the requested time range.
-        Map<String, Long> byPackage = new HashMap<>();
-        for (UsageStats item : stats) {
-            String packageName = item.getPackageName();
-            if (approvedPackages.contains(packageName)) {
-                long duration = Math.max(0L, item.getTotalTimeInForeground());
-                Long old = byPackage.get(packageName);
-                if (old == null || duration > old) {
-                    byPackage.put(packageName, duration);
-                }
+        UsageEvents.Event event = new UsageEvents.Event();
+        String foregroundPackage = null;
+        long foregroundStart = 0L;
+        long total = 0L;
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event);
+            String packageName = event.getPackageName();
+            long timestamp = event.getTimeStamp();
+            int eventType = event.getEventType();
+
+            boolean resumed = eventType == UsageEvents.Event.MOVE_TO_FOREGROUND;
+            boolean paused = eventType == UsageEvents.Event.MOVE_TO_BACKGROUND;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                resumed = resumed || eventType == UsageEvents.Event.ACTIVITY_RESUMED;
+                paused = paused || eventType == UsageEvents.Event.ACTIVITY_PAUSED;
+            }
+
+            if (resumed) {
+                total = addSession(total, foregroundPackage, foregroundStart,
+                        timestamp, dayStart, approvedPackages);
+                foregroundPackage = approvedPackages.contains(packageName) ? packageName : null;
+                foregroundStart = timestamp;
+            } else if (paused && packageName != null && packageName.equals(foregroundPackage)) {
+                total = addSession(total, foregroundPackage, foregroundStart,
+                        timestamp, dayStart, approvedPackages);
+                foregroundPackage = null;
+                foregroundStart = 0L;
             }
         }
 
-        long total = 0L;
-        for (long duration : byPackage.values()) {
-            if (Long.MAX_VALUE - total < duration) {
-                return Long.MAX_VALUE;
-            }
-            total += duration;
-        }
+        total = addSession(total, foregroundPackage, foregroundStart,
+                now, dayStart, approvedPackages);
         return total;
+    }
+
+    private static long addSession(
+            long total,
+            String packageName,
+            long sessionStart,
+            long sessionEnd,
+            long dayStart,
+            Set<String> approvedPackages
+    ) {
+        if (packageName == null || !approvedPackages.contains(packageName)) {
+            return total;
+        }
+        long overlapStart = Math.max(sessionStart, dayStart);
+        long overlapEnd = Math.max(overlapStart, sessionEnd);
+        long duration = overlapEnd - overlapStart;
+        if (Long.MAX_VALUE - total < duration) {
+            return Long.MAX_VALUE;
+        }
+        return total + duration;
     }
 }
