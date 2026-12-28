@@ -31,6 +31,8 @@ public final class GuardianPreferences {
     private static final String KEY_WEBSITE_USAGE_MILLIS = "website_usage_millis";
     private static final String KEY_EXTRA_TIME_DATE = "extra_time_date";
     private static final String KEY_EXTRA_TIME_MINUTES = "extra_time_minutes";
+    private static final String KEY_WEBSITE_LIMIT_ENABLED = "website_time_limit_enabled";
+    private static final String KEY_WEBSITE_LIMIT_MINUTES = "website_time_limit_minutes";
     private static final int PIN_ITERATIONS = 120_000;
     private static final int PIN_BITS = 256;
     private static final long LOCKOUT_MILLIS = 30_000L;
@@ -193,6 +195,26 @@ public final class GuardianPreferences {
                 .putInt(KEY_EXTRA_TIME_MINUTES, total)
                 .apply();
         return total;
+    }
+
+    public boolean isWebsiteTimeLimitEnabled() {
+        return preferences.getBoolean(KEY_WEBSITE_LIMIT_ENABLED, false);
+    }
+
+    public void setWebsiteTimeLimitEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_WEBSITE_LIMIT_ENABLED, enabled).apply();
+    }
+
+    public int getWebsiteTimeLimitMinutes() {
+        int stored = preferences.getInt(KEY_WEBSITE_LIMIT_MINUTES, 60);
+        return Math.max(1, Math.min(1440, stored));
+    }
+
+    public void setWebsiteTimeLimitMinutes(int minutes) {
+        if (minutes < 1 || minutes > 1440) {
+            throw new IllegalArgumentException("Website time allowance must be from 1 to 1440 minutes");
+        }
+        preferences.edit().putInt(KEY_WEBSITE_LIMIT_MINUTES, minutes).apply();
     }
 
     private void ensureWebsiteUsageIsForToday() {

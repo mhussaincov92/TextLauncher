@@ -43,8 +43,9 @@ public final class GuardianWebsiteAllowlist {
     }
 
     /**
-     * Checks a top-level browser destination. Approved domains include their
+     * Checks a browser navigation destination. Approved domains include their
      * subdomains, but not lookalike suffixes such as allowed.example.attacker.
+     * The WebView applies this policy to main-frame and frame navigations.
      */
     public static boolean isAllowedHttpsNavigation(String address, Collection<String> allowedDomains) {
         if (address == null || allowedDomains == null || allowedDomains.isEmpty()) return false;

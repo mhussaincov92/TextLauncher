@@ -82,6 +82,7 @@ public final class Activity extends android.app.Activity implements
     private GuardianDevicePolicy devicePolicy;
     private GuardianUsageStatsReader usageStatsReader;
     private TextView usageStatus;
+    private TextView websiteTimeStatus;
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
 
@@ -127,6 +128,7 @@ public final class Activity extends android.app.Activity implements
             }
         }
         updateUsageStatus();
+        updateWebsiteTimeStatus();
         updateAccessibilityStatus();
     }
 
@@ -444,6 +446,16 @@ public final class Activity extends android.app.Activity implements
         if (guardianPreferences.isDailyTimeLimitEnabled()) {
             addAdminButton(root, getString(R.string.grant_extra_time), this::showGrantExtraTimeDialog);
         }
+        websiteTimeStatus = new TextView(this);
+        websiteTimeStatus.setTextSize(15f);
+        websiteTimeStatus.setPadding(0, dp(8), 0, dp(8));
+        root.addView(websiteTimeStatus);
+        updateWebsiteTimeStatus();
+        addAdminButton(root, getString(R.string.website_time_limit), this::showWebsiteTimeLimitDialog);
+        TextView internetScopeNote = new TextView(this);
+        internetScopeNote.setText(R.string.internet_scope_note);
+        internetScopeNote.setPadding(0, dp(4), 0, dp(12));
+        root.addView(internetScopeNote);
         addAdminButton(root, getString(R.string.open_usage_access_settings), this::openUsageAccessSettings);
 
         TextView timeNote = new TextView(this);
@@ -867,12 +879,72 @@ public final class Activity extends android.app.Activity implements
         dialog.show();
     }
 
+    private void showWebsiteTimeLimitDialog() {
+        EditText minutesInput = new EditText(this);
+        minutesInput.setSingleLine(true);
+        minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minutesInput.setHint(R.string.website_time_limit_minutes_hint);
+        minutesInput.setText(String.valueOf(guardianPreferences.getWebsiteTimeLimitMinutes()));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.website_time_limit)
+                .setMessage(R.string.website_time_limit_help)
+                .setView(padded(minutesInput))
+                .setPositiveButton(R.string.save_website_time_limit, null)
+                .setNeutralButton(R.string.disable_website_time_limit, (d, which) -> {
+                    guardianPreferences.setWebsiteTimeLimitEnabled(false);
+                    showParentSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String raw = minutesInput.getText().toString().trim();
+            int minutes;
+            try {
+                minutes = Integer.parseInt(raw);
+            } catch (NumberFormatException exception) {
+                minutesInput.setError(getString(R.string.enter_valid_minutes));
+                return;
+            }
+            if (minutes < 1 || minutes > 1440) {
+                minutesInput.setError(getString(R.string.daily_limit_range));
+                return;
+            }
+            guardianPreferences.setWebsiteTimeLimitMinutes(minutes);
+            guardianPreferences.setWebsiteTimeLimitEnabled(true);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
     private void openUsageAccessSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
         } catch (Exception exception) {
             Toast.makeText(this, R.string.open_usage_access_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void updateWebsiteTimeStatus() {
+        if (websiteTimeStatus == null || guardianPreferences == null) {
+            return;
+        }
+        if (!guardianPreferences.isWebsiteTimeLimitEnabled()) {
+            websiteTimeStatus.setText(R.string.website_time_limit_disabled);
+            return;
+        }
+        long usedMillis = guardianPreferences.getWebsiteUsageMillisToday();
+        long limitMillis = guardianPreferences.getWebsiteTimeLimitMinutes() * 60_000L;
+        long remainingMillis = Math.max(0L, limitMillis - usedMillis);
+        long remainingMinutes = (remainingMillis + 59_999L) / 60_000L;
+        websiteTimeStatus.setText(getString(
+                R.string.website_time_limit_status,
+                usedMillis / 60_000L,
+                guardianPreferences.getWebsiteTimeLimitMinutes(),
+                remainingMinutes
+        ));
     }
 
     private void updateUsageStatus() {

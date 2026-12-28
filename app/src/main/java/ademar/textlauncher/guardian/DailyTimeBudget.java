@@ -30,6 +30,15 @@ public final class DailyTimeBudget {
         return Math.max(0L, allowance - Math.max(0L, usedMillisToday));
     }
 
+    /** Remaining minutes for a separate daily learning-browser allowance. */
+    public static long remainingWebsiteMillis(int dailyWebsiteLimitMinutes, long websiteUsageMillisToday) {
+        if (dailyWebsiteLimitMinutes < 1 || dailyWebsiteLimitMinutes > MAX_DAILY_MINUTES) {
+            throw new IllegalArgumentException("Website limit must be between 1 and 1440 minutes");
+        }
+        return Math.max(0L,
+                dailyWebsiteLimitMinutes * MILLIS_PER_MINUTE - Math.max(0L, websiteUsageMillisToday));
+    }
+
     /** Existing grants count only when their saved local date is today. */
     public static int extraTimeMinutesForDate(String savedDate, String today, int storedMinutes) {
         if (today == null || today.trim().isEmpty()) {

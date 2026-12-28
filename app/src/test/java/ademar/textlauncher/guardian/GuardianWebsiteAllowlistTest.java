@@ -40,6 +40,30 @@ public class GuardianWebsiteAllowlistTest {
         assertTrue(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
                 "https://WWW.SCHOOL.EXAMPLE.CO.UK./", Collections.singleton("school.example.co.uk")));
     }
+    @Test public void rejectsHostnamesWithTrailingPortOrUserInformationInConfig() {
+        assertNull(GuardianWebsiteAllowlist.normalizeDomain("school.example.co.uk:443"));
+        assertNull(GuardianWebsiteAllowlist.normalizeDomain("user@school.example.co.uk"));
+        assertNull(GuardianWebsiteAllowlist.normalizeDomain("school.example.co.uk/path"));
+    }
+
+    @Test public void rejectsAppLaunchSchemesAndLocalFiles() {
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "intent://settings#Intent;scheme=android-app;end", Collections.singleton("school.example.co.uk")));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "file:///sdcard/child-content.html", Collections.singleton("school.example.co.uk")));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "content://com.example.provider/item/1", Collections.singleton("school.example.co.uk")));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "data:text/html,hello", Collections.singleton("school.example.co.uk")));
+    }
+
+    @Test public void rejectsUnexpectedHighAndLowPorts() {
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://school.example.co.uk:80", Collections.singleton("school.example.co.uk")));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://school.example.co.uk:444", Collections.singleton("school.example.co.uk")));
+    }
+
     @Test public void rejectsUnsafeConfigurationEntries() {
         assertNull(GuardianWebsiteAllowlist.normalizeDomain("*.example.com"));
         assertNull(GuardianWebsiteAllowlist.normalizeDomain("https://example.com"));

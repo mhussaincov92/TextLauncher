@@ -28,6 +28,14 @@ public class DailyTimeBudgetTest {
     @Test(expected = IllegalArgumentException.class) public void rejectsLimitOverTwentyFourHours() {
         DailyTimeBudget.remainingMillis(1441, 0L);
     }
+    @Test public void websiteBudgetIsIndependentOfTheCombinedAppBudget() {
+        assertEquals(20L * 60_000L, DailyTimeBudget.remainingWebsiteMillis(30, 10L * 60_000L));
+        assertEquals(0L, DailyTimeBudget.remainingWebsiteMillis(30, 30L * 60_000L));
+    }
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsDisabledWebsiteBudgetAsAnActiveLimit() {
+        DailyTimeBudget.remainingWebsiteMillis(0, 0L);
+    }
     @Test public void parentExtraTimeExtendsTheNormalDailyAllowance() {
         assertEquals(75L * 60_000L, DailyTimeBudget.remainingMillis(60, 15, 0L));
         assertEquals(15L * 60_000L, DailyTimeBudget.remainingMillis(60, 15, 60L * 60_000L));

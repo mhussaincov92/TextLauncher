@@ -21,9 +21,11 @@ The speech test button initializes Android's current default engine and speaks a
 
 GuardianAccessibilityTest runs on an Android 12 (API 31) emulator. It enables Espresso AccessibilityChecks, verifies the child launcher controls expose labels, enters the parent area through its labelled button, and checks that the accessibility and speech settings shortcuts are present.
 
-The regular JVM test suite also validates app-policy and time-budget logic, including additional-time arithmetic, cumulative grant limits and expiry when the local calendar date changes. The Android 12 emulator test opens the parent-only extra-time dialog and verifies a grant is stored.
+The regular JVM test suite validates app-policy rules, the HTTPS website allowlist, separate browser time-budget arithmetic, parent-granted extra-time calculations, cumulative grant limits and local-date expiry. Android 12 emulator tests cover the parent-only extra-time and website-limit settings, and verify that the learning-sites picker exposes only configured hosts.
 
-The extra-time grant is available only when a daily limit is enabled. It is added to the existing allowance rather than replacing it, is capped at 1440 bonus minutes per local day, and resets automatically when the device local date changes.
+The extra-time grant is available only when the combined daily limit is enabled. It is added to the existing allowance rather than replacing it, is capped at 1440 bonus minutes per local day, and resets automatically when the device local date changes.
+
+The separate learning-browser limit applies only to the built-in browser. It is independent of the combined app-and-browser limit and can be used without granting Usage Access when the combined limit is disabled. The browser rechecks the quota every five seconds and stops the page at the limit. This browser timer does not limit internet traffic from other approved apps.
 
 ## Manual release checks
 

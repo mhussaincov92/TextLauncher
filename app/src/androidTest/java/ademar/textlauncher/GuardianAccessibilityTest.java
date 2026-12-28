@@ -13,7 +13,9 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
+import ademar.textlauncher.guardian.LearningSitesActivity;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -26,12 +28,14 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.action.ViewActions.pressBack;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.hasHint;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
+import static androidx.test.espresso.matcher.ViewMatchers.doesNotExist;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
@@ -122,6 +126,46 @@ public final class GuardianAccessibilityTest {
 
         assertTrue("Parent grant should be stored for the current local day",
                 new GuardianPreferences(context).getExtraTimeMinutesToday() == 15);
+    }
+
+    @Test
+    public void parentCanSetASeparateLearningWebsiteTimeLimit() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+            onView(withText(R.string.website_time_limit))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable())))
+                    .perform(click());
+            onView(withHint(R.string.website_time_limit_minutes_hint))
+                    .check(matches(isDisplayed()))
+                    .perform(replaceText("20"));
+            onView(withText(R.string.save_website_time_limit)).perform(click());
+        }
+
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        assertTrue("Website time limit should be enabled",
+                preferences.isWebsiteTimeLimitEnabled());
+        assertTrue("Website limit should be twenty minutes",
+                preferences.getWebsiteTimeLimitMinutes() == 20);
+    }
+
+    @Test
+    public void learningSitesPickerShowsOnlyParentApprovedHosts() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        preferences.setAllowedDomains(Collections.singleton("school.example.org"));
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<LearningSitesActivity> scenario =
+                     ActivityScenario.launch(LearningSitesActivity.class)) {
+            onView(withText("Open school.example.org")).check(matches(isDisplayed()));
+            onView(withText("Open attacker.example")).check(doesNotExist());
+        }
     }
 
     @Test
