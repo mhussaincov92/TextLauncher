@@ -130,6 +130,7 @@
     <string name="setup_prepare_title">Welcome to Little Guardian</string>
     <string name="setup_prepare_message">First, choose Little Guardian as your Home app. The Home app is the main screen you see when you return to your tablet. After you choose it, restart your tablet using its power menu. The setup wizard will begin after the restart.</string>
     <string name="setup_choose_home">Choose Little Guardian as the Home app</string>
+    <string name="setup_home_settings_failed">Android could not open the Home app choice screen. Open Settings and look for Default apps, then Home app.</string>
     <string name="setup_ready_title">Little Guardian is ready for first-time setup. Welcome!</string>
     <string name="setup_ready_message">The Little Guardian setup wizard will begin the next time your tablet starts up.\n\nRestart your tablet using its power menu when ready.</string>
     <string name="setup_how_restart">How do I restart my tablet?</string>
