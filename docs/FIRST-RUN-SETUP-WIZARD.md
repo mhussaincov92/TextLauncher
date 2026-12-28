@@ -50,7 +50,7 @@ The preparation step stores the current boot count only after the Home choice is
 
 ## Part B — first boot after preparation
 
-The wizard has one main action per screen. Show a readable position such as "Step 2 of 6 — Parent PIN", a short explanation, and clearly named Back and Next buttons. Do not rely on pictures, colour, swiping, or gestures to explain progress.
+The wizard has one main action per screen. Show a readable position such as "Step 2 of 7 — Accessibility and speech", a short explanation, and clearly named Back and Next buttons. Do not rely on pictures, colour, swiping, or gestures to explain progress.
 
 ### Step 1 — welcome
 
@@ -111,7 +111,7 @@ Opening Android settings is optional. Returning to the wizard must preserve the 
 
 Check that both entries match and contain 6 to 12 digits. Show the error beside the field that needs fixing. Do not move to the next screen if they do not match.
 
-Save only a salted password hash, never the plain PIN. This write is to Little Guardian's private app storage. It does not change Android settings. If the parent closes the wizard after this point, the saved PIN remains available when setup is resumed.
+Save only a salted password hash, never the plain PIN. This write is to Little Guardian's private app storage. It does not change Android settings. If the parent closes the wizard after this point, the saved PIN remains available when setup is resumed. Other choices stay in a separate draft until the parent confirms the review screen.
 
 ### Step 4 — choose the apps your child may open
 
@@ -279,9 +279,9 @@ A separate parent-led protected-mode flow must explain every effect, verify that
 
 ## Existing Device Owner recovery issue found during the audit
 
-The current child-mode enable path sets an uninstall block for Little Guardian and adds a persistent Home handler. The existing pause/recovery path did not explicitly undo either of those two settings, and its single try/catch could stop the remaining cleanup after one exception.
+The audit found that the previous child-mode pause/recovery path did not explicitly undo the uninstall block for Little Guardian or the persistent Home handler, and one try/catch could stop the remaining cleanup after an exception. The current branch now attempts to reverse both settings and attempts each cleanup independently. This is a code correction, not proof that Device Owner recovery works on a real device.
 
-Before protected child mode is offered as a finished feature, the recovery path must attempt every reset independently, including removing the uninstall block and clearing the persistent Home preference that Little Guardian itself added. The app must report incomplete recovery instead of quietly claiming success. This is separate from the first-run wizard and is not permission to test Device Owner on the parent's everyday tablet.
+Before protected child mode is offered as a finished feature, run dedicated Device Owner recovery tests on a disposable emulator or test device. The app must report incomplete recovery instead of quietly claiming success. This is separate from the first-run wizard and is not permission to test Device Owner on the parent's everyday tablet.
 
 ## Required automated and manual tests
 
@@ -327,3 +327,12 @@ Use a disposable emulator or dedicated test device only. Verify that each policy
 - Use short paragraphs and one main decision per screen.
 - Buttons say what they do: "Save app choices", "Open Android Usage Access settings", "Leave the limit off for now". Avoid vague labels such as "OK", "Proceed", or "Allow" when a clearer action is possible.
 - Use a calm, respectful tone. Never call the parent silly, foolish, or incapable. The experience should be simple without being patronising.
+
+
+## Reference material used
+
+- [Android onboarding guidance](https://developer.android.com/design/ui/mobile/guides/patterns/onboarding) — clear language, collect only essential information, explain permission reasons.
+- [Android permission-request guidance](https://developer.android.com/training/permissions/requesting) — ask in context, allow cancellation, and continue safely when a permission is declined.
+- [Android Home selection setting](https://developer.android.com/reference/android/provider/Settings#ACTION_HOME_SETTINGS) — the system page for choosing the default Home app.
+- [Android DevicePolicyManager reference](https://developer.android.com/reference/android/app/admin/DevicePolicyManager) — device-owner policy and recovery APIs.
+- [Google Family Link parent controls](https://support.google.com/families/answer/16398726?hl=en-GB) — a real-world example of separate app approval and daily screen-time controls.
