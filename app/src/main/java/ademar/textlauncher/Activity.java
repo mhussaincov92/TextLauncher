@@ -154,8 +154,11 @@ public final class Activity extends android.app.Activity implements
 
     @Override
     public void onBackPressed() {
-        // Keep the child launcher as the landing screen. The visible,
-        // labelled Parent controls button is the only parent entry point.
+        if (parentMode) {
+            bindChildScreen();
+            return;
+        }
+        // Keep the child launcher as the landing screen.
     }
 
     @Override

@@ -138,8 +138,14 @@ public final class GuardianDevicePolicy {
             return false;
         }
 
-        setApprovedAppsSuspended(approvedPackages, false);
         try {
+            setApprovedAppsSuspended(approvedPackages, false);
+            Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
+            if (!protectedServices.isEmpty()) {
+                // Also recover speech/accessibility services left suspended by
+                // an older build before the protected-service filter existed.
+                dpm.setPackagesSuspended(admin, protectedServices.toArray(new String[0]), false);
+            }
             for (String restriction : CHILD_MODE_RESTRICTIONS) {
                 dpm.clearUserRestriction(admin, restriction);
             }

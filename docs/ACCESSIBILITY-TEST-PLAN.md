@@ -30,7 +30,8 @@ Automation cannot replace real screen-reader use. Before a candidate APK is offe
 1. Navigate the entire child screen with TalkBack and SandFly; verify every item is announced and activated in a logical order.
 2. Repeat with eSpeak-NG selected as Android's default TTS engine; verify screen-reader speech, launcher navigation, parent PIN entry and browser controls.
 3. Verify that starting and pausing protected child mode does not stop, hide or disallow the active accessibility service.
-4. Test large font, display scaling, portrait/landscape and a device restart.
-5. Confirm the user can reach Android accessibility and TTS settings in parent mode.
+4. Test Android Back from parent settings returns to the child launcher, and all controls remain reachable by scrolling.
+5. Test large font, display scaling, portrait/landscape and a device restart.
+6. Confirm the user can reach Android accessibility and TTS settings in parent mode.
 
 A green emulator build is not a claim that the actual tablet's vendor ROM or every installed speech engine has been validated.

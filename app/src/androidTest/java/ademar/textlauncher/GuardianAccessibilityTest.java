@@ -1,6 +1,10 @@
 package ademar.textlauncher;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.speech.tts.TextToSpeech;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
@@ -8,6 +12,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.guardian.GuardianPreferences;
+import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
+
+import java.util.List;
+import java.util.Set;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -17,6 +25,7 @@ import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.typeText;
+import static androidx.test.espresso.action.ViewActions.pressBack;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.hasContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.hasHint;
@@ -26,6 +35,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public final class GuardianAccessibilityTest {
@@ -79,6 +89,31 @@ public final class GuardianAccessibilityTest {
             onView(withText(R.string.test_current_speech_engine))
                     .perform(scrollTo())
                     .check(matches(isDisplayed()));
+
+            onView(withText(R.string.parent_controls)).check(matches(isDisplayed()));
+            pressBack();
+            onView(withId(R.id.open_parent_controls)).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
+    public void installedSpeechAndAccessibilityServicesAreProtectedFromAppSuspension() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        PackageManager packageManager = context.getPackageManager();
+        Set<String> protectedPackages = GuardianProtectedServicePackages.getProtectedPackages(context);
+
+        List<ResolveInfo> speechEngines = packageManager.queryIntentServices(
+                new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE), 0);
+        for (ResolveInfo service : speechEngines) {
+            assertTrue("TTS engine must be protected: " + service.serviceInfo.packageName,
+                    protectedPackages.contains(service.serviceInfo.packageName));
+        }
+
+        List<ResolveInfo> accessibilityServices = packageManager.queryIntentServices(
+                new Intent("android.accessibilityservice.AccessibilityService"), 0);
+        for (ResolveInfo service : accessibilityServices) {
+            assertTrue("Accessibility service must be protected: " + service.serviceInfo.packageName,
+                    protectedPackages.contains(service.serviceInfo.packageName));
         }
     }
 }
