@@ -261,14 +261,15 @@ public final class Activity extends android.app.Activity implements
         }
         adapter.update(visible);
 
-        if (learningSitesButton != null) {
+        View listView = findViewById(R.id.list);
+        if (learningSitesButton != null && listView != null) {
             boolean hasSites = !guardianPreferences.getAllowedDomains().isEmpty();
             learningSitesButton.setVisibility(hasSites ? View.VISIBLE : View.GONE);
-            ViewGroup.LayoutParams raw = findViewById(R.id.list).getLayoutParams();
+            ViewGroup.LayoutParams raw = listView.getLayoutParams();
             if (raw instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) raw;
                 params.topMargin = hasSites ? dp(116) : dp(60);
-                findViewById(R.id.list).setLayoutParams(params);
+                listView.setLayoutParams(params);
             }
         }
     }

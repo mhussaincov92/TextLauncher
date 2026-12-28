@@ -55,7 +55,7 @@ public final class GuardianPreferences {
     }
 
     public boolean verifyParentPin(String pin) {
-        if (!isParentPinConfigured() || pin == null) {
+        if (!isParentPinConfigured() || pin == null || !pin.matches("[0-9]{6,12}")) {
             return false;
         }
         long lockoutUntil = preferences.getLong(KEY_PIN_LOCKOUT, 0L);
