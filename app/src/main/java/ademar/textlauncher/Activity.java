@@ -380,6 +380,9 @@ public final class Activity extends android.app.Activity implements
         EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         field.setSingleLine(true);
+        // Keep the PIN entry comfortably larger than Android's 48dp minimum
+        // touch target so it remains usable with motor and accessibility aids.
+        field.setMinHeight(dp(56));
         field.setPadding(dp(12), dp(8), dp(12), dp(8));
         return field;
     }
