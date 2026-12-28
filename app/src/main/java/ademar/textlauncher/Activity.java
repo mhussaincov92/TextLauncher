@@ -530,7 +530,7 @@ public final class Activity extends android.app.Activity implements
 
     private void openTextToSpeechSettings() {
         try {
-            startActivity(new Intent(Settings.ACTION_TEXT_TO_SPEECH_SETTINGS));
+            startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
         } catch (RuntimeException exception) {
             Toast.makeText(this, R.string.open_system_settings_failed, Toast.LENGTH_LONG).show();
         }
