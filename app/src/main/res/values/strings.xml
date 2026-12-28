@@ -46,14 +46,14 @@
     <string name="daily_limit_minutes_hint">Minutes per day (1 to 1440)</string>
     <string name="grant_extra_time">Grant extra time for today</string>
     <string name="website_time_limit">Learning website time limit</string>
-    <string name="website_time_limit_help">Set a separate daily limit for time in Little Guardian's learning websites. This does not change the normal app-and-website allowance. It resets at local midnight. This control only limits the built-in browser.</string>
+    <string name="website_time_limit_help">Set a separate daily limit for time in Little Guardian’s learning websites. This does not change the normal app-and-website allowance. It resets at local midnight. This control only limits the built-in browser.</string>
     <string name="website_time_limit_minutes_hint">Learning website minutes per day (1 to 1440)</string>
     <string name="save_website_time_limit">Save website limit</string>
     <string name="disable_website_time_limit">Disable website limit</string>
     <string name="website_time_limit_disabled">Separate learning website limit is disabled.</string>
     <string name="website_time_limit_status">Learning website time used: %1$d of %2$d minutes. Remaining: %3$d minutes.</string>
-    <string name="website_time_limit_reached">Today's learning website time is used. Ask your parent for more time.</string>
-    <string name="internet_scope_note">The approved-site list and website timer protect Little Guardian's built-in browser. Approved apps may have their own internet connections. Whole-device internet filtering is a separate future feature.</string>
+    <string name="website_time_limit_reached">Today’s learning website time is used. Ask your parent for more time.</string>
+    <string name="internet_scope_note">The approved-site list and website timer protect Little Guardian’s built-in browser. Approved apps may have their own internet connections. Whole-device internet filtering is a separate future feature.</string>
     <string name="extra_time_minutes_hint">Additional minutes (1 to 1440)</string>
     <string name="extra_time_help">Add minutes to the normal daily allowance. This top-up expires at the next local midnight. Already granted today: %1$d minutes. A maximum of 1440 extra minutes may be granted per day.</string>
     <string name="apply_extra_time">Apply extra time</string>
