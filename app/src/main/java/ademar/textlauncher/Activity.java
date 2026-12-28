@@ -473,7 +473,12 @@ public final class Activity extends android.app.Activity implements
         } else {
             addAdminButton(root, getString(R.string.preview_child_launcher), this::bindChildScreen);
         }
-        setContentView(root);
+
+        android.widget.ScrollView scrollView = new android.widget.ScrollView(this);
+        scrollView.setFillViewport(true);
+        scrollView.addView(root, new android.widget.ScrollView.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        setContentView(scrollView);
     }
 
     private void updateAccessibilityStatus() {
