@@ -17,7 +17,7 @@ Primary test device: Unisoc M7152P_EEA, Android 12 (API 31), 32-bit ARM userspac
 
 This branch now includes first-run parent PIN setup (salted PBKDF2 hash and short lockout after repeated failures), parent app approval, an HTTPS learning-sites browser, and the initial Device Owner foundations.
 
-The daily time-limit engine and the final Device Owner restrictions/recovery flow are still being implemented. The parent screen explicitly identifies time-limit enforcement as incomplete. Do not assign Device Owner or enable kiosk policies from this build.
+Daily time measurement now uses Android Usage Access for approved apps and records time spent in the built-in learning-sites browser. Usage Access is a separate Android Settings grant; declaring the permission does not grant it. This branch measures and gates launcher/browser entry, but automatic suspension of already-running apps at the daily limit and the final Device Owner recovery flow are still being implemented. Do not assign Device Owner or enable kiosk policies from this build.
 
 ## Separate install identity
 

@@ -17,6 +17,15 @@ public final class DailyTimeBudget {
         return Math.max(0L, allowance - Math.max(0L, usedMillisToday));
     }
 
+    public static long totalUsedMillis(long appUsageMillis, long websiteUsageMillis) {
+        long apps = Math.max(0L, appUsageMillis);
+        long websites = Math.max(0L, websiteUsageMillis);
+        if (Long.MAX_VALUE - apps < websites) {
+            return Long.MAX_VALUE;
+        }
+        return apps + websites;
+    }
+
     public static boolean isExhausted(int dailyLimitMinutes, long usedMillisToday) {
         return remainingMillis(dailyLimitMinutes, usedMillisToday) == 0L;
     }

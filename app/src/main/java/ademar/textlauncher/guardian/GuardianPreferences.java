@@ -10,6 +10,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
+import java.time.LocalDate;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -24,6 +25,10 @@ public final class GuardianPreferences {
     private static final String KEY_ALLOWED_APPS = "approved_app_packages";
     private static final String KEY_ALLOWED_DOMAINS = "approved_domains";
     private static final String KEY_CHILD_MODE = "child_mode_enabled";
+    private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
+    private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
+    private static final String KEY_WEBSITE_USAGE_DATE = "website_usage_date";
+    private static final String KEY_WEBSITE_USAGE_MILLIS = "website_usage_millis";
     private static final int PIN_ITERATIONS = 120_000;
     private static final int PIN_BITS = 256;
     private static final long LOCKOUT_MILLIS = 30_000L;
@@ -132,6 +137,55 @@ public final class GuardianPreferences {
             }
         }
         preferences.edit().putStringSet(KEY_ALLOWED_DOMAINS, normalized).apply();
+    }
+
+    public boolean isDailyTimeLimitEnabled() {
+        return preferences.getBoolean(KEY_DAILY_LIMIT_ENABLED, false);
+    }
+
+    public void setDailyTimeLimitEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_DAILY_LIMIT_ENABLED, enabled).apply();
+    }
+
+    public int getDailyLimitMinutes() {
+        return preferences.getInt(KEY_DAILY_LIMIT_MINUTES, 60);
+    }
+
+    public void setDailyLimitMinutes(int minutes) {
+        if (minutes < 1 || minutes > 1440) {
+            throw new IllegalArgumentException("Daily allowance must be from 1 to 1440 minutes");
+        }
+        preferences.edit().putInt(KEY_DAILY_LIMIT_MINUTES, minutes).apply();
+    }
+
+    private static String todayKey() {
+        return LocalDate.now().toString();
+    }
+
+    private void ensureWebsiteUsageIsForToday() {
+        String today = todayKey();
+        String savedDay = preferences.getString(KEY_WEBSITE_USAGE_DATE, "");
+        if (!today.equals(savedDay)) {
+            preferences.edit()
+                    .putString(KEY_WEBSITE_USAGE_DATE, today)
+                    .putLong(KEY_WEBSITE_USAGE_MILLIS, 0L)
+                    .apply();
+        }
+    }
+
+    public synchronized long getWebsiteUsageMillisToday() {
+        ensureWebsiteUsageIsForToday();
+        return Math.max(0L, preferences.getLong(KEY_WEBSITE_USAGE_MILLIS, 0L));
+    }
+
+    public synchronized void addWebsiteUsageMillis(long deltaMillis) {
+        if (deltaMillis <= 0L) {
+            return;
+        }
+        ensureWebsiteUsageIsForToday();
+        long current = Math.max(0L, preferences.getLong(KEY_WEBSITE_USAGE_MILLIS, 0L));
+        long next = Math.min(86_400_000L, current + deltaMillis);
+        preferences.edit().putLong(KEY_WEBSITE_USAGE_MILLIS, next).apply();
     }
 
     public boolean isChildModeEnabled() {

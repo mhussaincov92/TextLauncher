@@ -6,6 +6,9 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.net.http.SslError;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -28,14 +31,28 @@ import java.util.Set;
 /** Offline-configured list of parent-approved HTTPS learning sites. */
 public final class LearningSitesActivity extends Activity {
     private GuardianPreferences preferences;
+    private GuardianUsageStatsReader usageStatsReader;
     private LinearLayout root;
     private WebView webView;
     private boolean showingPage;
+    private boolean usageAccountingActive;
+    private long usageSampleStart;
+    private final Handler usageHandler = new Handler(Looper.getMainLooper());
+    private final Runnable usageTicker = new Runnable() {
+        @Override
+        public void run() {
+            recordWebsiteUsageSlice();
+            if (usageAccountingActive) {
+                usageHandler.postDelayed(this, 10_000L);
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         preferences = new GuardianPreferences(this);
+        usageStatsReader = new GuardianUsageStatsReader(this);
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
@@ -44,6 +61,7 @@ public final class LearningSitesActivity extends Activity {
     }
 
     private void showDomainPicker() {
+        stopWebsiteUsageAccounting();
         showingPage = false;
         root.removeAllViews();
 
@@ -89,6 +107,17 @@ public final class LearningSitesActivity extends Activity {
             showBlockedMessage();
             return;
         }
+        if (preferences.isDailyTimeLimitEnabled()) {
+            long remaining = GuardianTimeBudget.getRemainingMillis(preferences, usageStatsReader);
+            if (remaining < 0L) {
+                Toast.makeText(this, R.string.usage_access_required, Toast.LENGTH_LONG).show();
+                return;
+            }
+            if (remaining == 0L) {
+                showTimeLimitReached();
+                return;
+            }
+        }
 
         showingPage = true;
         root.removeAllViews();
@@ -107,6 +136,66 @@ public final class LearningSitesActivity extends Activity {
         root.addView(webView, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
         webView.loadUrl(url);
+        startWebsiteUsageAccounting();
+    }
+
+    private void startWebsiteUsageAccounting() {
+        if (!showingPage || !preferences.isDailyTimeLimitEnabled()
+                || !usageStatsReader.hasUsageAccess() || usageAccountingActive) {
+            return;
+        }
+        usageAccountingActive = true;
+        usageSampleStart = SystemClock.elapsedRealtime();
+        usageHandler.removeCallbacks(usageTicker);
+        usageHandler.postDelayed(usageTicker, 10_000L);
+    }
+
+    private void recordWebsiteUsageSlice() {
+        if (!usageAccountingActive) {
+            return;
+        }
+        long now = SystemClock.elapsedRealtime();
+        long delta = Math.max(0L, now - usageSampleStart);
+        usageSampleStart = now;
+        preferences.addWebsiteUsageMillis(delta);
+        long remaining = GuardianTimeBudget.getRemainingMillis(preferences, usageStatsReader);
+        if (remaining == 0L) {
+            showTimeLimitReached();
+        } else if (remaining < 0L) {
+            stopWebsiteUsageAccounting();
+            Toast.makeText(this, R.string.usage_access_required, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopWebsiteUsageAccounting() {
+        usageHandler.removeCallbacks(usageTicker);
+        if (usageAccountingActive) {
+            long now = SystemClock.elapsedRealtime();
+            preferences.addWebsiteUsageMillis(Math.max(0L, now - usageSampleStart));
+        }
+        usageAccountingActive = false;
+        usageSampleStart = 0L;
+    }
+
+    private void showTimeLimitReached() {
+        stopWebsiteUsageAccounting();
+        showingPage = false;
+        if (webView != null) {
+            webView.stopLoading();
+            webView.loadUrl("about:blank");
+        }
+        root.removeAllViews();
+        TextView message = new TextView(this);
+        message.setText(R.string.daily_time_used);
+        message.setTextSize(20f);
+        message.setTextColor(Color.BLACK);
+        message.setPadding(18, 24, 18, 24);
+        root.addView(message);
+        Button back = new Button(this);
+        back.setText(R.string.back_to_apps);
+        back.setAllCaps(false);
+        back.setOnClickListener(view -> finish());
+        root.addView(back);
     }
 
     private WebView createWebView() {
@@ -167,6 +256,20 @@ public final class LearningSitesActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (showingPage) {
+            startWebsiteUsageAccounting();
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        stopWebsiteUsageAccounting();
+        super.onPause();
+    }
+
+    @Override
     public void onBackPressed() {
         if (showingPage && webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -179,6 +282,7 @@ public final class LearningSitesActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        stopWebsiteUsageAccounting();
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();

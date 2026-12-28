@@ -41,6 +41,8 @@ import java.util.Set;
 import ademar.textlauncher.guardian.GuardianDevicePolicy;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianWebsiteAllowlist;
+import ademar.textlauncher.guardian.GuardianUsageStatsReader;
+import ademar.textlauncher.guardian.GuardianTimeBudget;
 import ademar.textlauncher.guardian.LearningSitesActivity;
 
 import static android.content.Intent.ACTION_MAIN;
@@ -67,6 +69,8 @@ public final class Activity extends android.app.Activity implements
     private BroadcastReceiver broadcastReceiver;
     private GuardianPreferences guardianPreferences;
     private GuardianDevicePolicy devicePolicy;
+    private GuardianUsageStatsReader usageStatsReader;
+    private TextView usageStatus;
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
 
@@ -75,6 +79,7 @@ public final class Activity extends android.app.Activity implements
         super.onCreate(savedInstanceState);
         guardianPreferences = new GuardianPreferences(this);
         devicePolicy = new GuardianDevicePolicy(this);
+        usageStatsReader = new GuardianUsageStatsReader(this);
         bindChildScreen();
 
         IntentFilter intentFilter = new IntentFilter();
@@ -108,6 +113,7 @@ public final class Activity extends android.app.Activity implements
             devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages());
             devicePolicy.startLockTaskIfPermitted(this);
         }
+        updateUsageStatus();
     }
 
     @Override
@@ -158,6 +164,9 @@ public final class Activity extends android.app.Activity implements
         Model app = adapter.getItem(index);
         if (!guardianPreferences.getApprovedAppPackages().contains(app.packageName)) {
             Toast.makeText(this, R.string.parent_approval_required, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!hasTimeRemainingForChild()) {
             return;
         }
         hideKeyboard();
@@ -390,9 +399,18 @@ public final class Activity extends android.app.Activity implements
         addAdminButton(root, getString(R.string.edit_learning_sites), this::showWebsiteEditor);
         addAdminButton(root, getString(R.string.change_parent_pin), this::showChangePinDialog);
 
+        usageStatus = new TextView(this);
+        usageStatus.setTextSize(15f);
+        usageStatus.setPadding(0, dp(12), 0, dp(12));
+        root.addView(usageStatus);
+        updateUsageStatus();
+
+        addAdminButton(root, getString(R.string.daily_time_limit), this::showDailyTimeLimitDialog);
+        addAdminButton(root, getString(R.string.open_usage_access_settings), this::openUsageAccessSettings);
+
         TextView timeNote = new TextView(this);
-        timeNote.setText(R.string.time_limits_next_stage);
-        timeNote.setPadding(0, dp(12), 0, dp(12));
+        timeNote.setText(R.string.time_limit_measurement_note);
+        timeNote.setPadding(0, dp(8), 0, dp(12));
         root.addView(timeNote);
 
         TextView ownerStatus = new TextView(this);
@@ -537,6 +555,99 @@ public final class Activity extends android.app.Activity implements
             Toast.makeText(this, R.string.no_sites, Toast.LENGTH_SHORT).show();
             return;
         }
+        if (!hasTimeRemainingForChild()) {
+            return;
+        }
         startActivity(new Intent(this, LearningSitesActivity.class));
+    }
+
+    private boolean hasTimeRemainingForChild() {
+        if (!guardianPreferences.isDailyTimeLimitEnabled()) {
+            return true;
+        }
+        if (!usageStatsReader.hasUsageAccess()) {
+            Toast.makeText(this, R.string.usage_access_required, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        long remaining = GuardianTimeBudget.getRemainingMillis(guardianPreferences, usageStatsReader);
+        if (remaining <= 0L) {
+            Toast.makeText(this, R.string.daily_time_used, Toast.LENGTH_LONG).show();
+            return false;
+        }
+        return true;
+    }
+
+    private void showDailyTimeLimitDialog() {
+        EditText minutesInput = new EditText(this);
+        minutesInput.setSingleLine(true);
+        minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minutesInput.setHint(R.string.daily_limit_minutes_hint);
+        minutesInput.setText(String.valueOf(guardianPreferences.getDailyLimitMinutes()));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.daily_time_limit)
+                .setMessage(R.string.daily_time_limit_help)
+                .setView(padded(minutesInput))
+                .setPositiveButton(R.string.save_time_limit, null)
+                .setNeutralButton(R.string.disable_time_limit, (d, which) -> {
+                    guardianPreferences.setDailyTimeLimitEnabled(false);
+                    updateUsageStatus();
+                    showParentSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String raw = minutesInput.getText().toString().trim();
+            int minutes;
+            try {
+                minutes = Integer.parseInt(raw);
+            } catch (NumberFormatException exception) {
+                minutesInput.setError(getString(R.string.enter_valid_minutes));
+                return;
+            }
+            if (minutes < 1 || minutes > 1440) {
+                minutesInput.setError(getString(R.string.daily_limit_range));
+                return;
+            }
+            guardianPreferences.setDailyLimitMinutes(minutes);
+            guardianPreferences.setDailyTimeLimitEnabled(true);
+            dialog.dismiss();
+            showParentSettings();
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
+    private void openUsageAccessSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
+        } catch (Exception exception) {
+            Toast.makeText(this, R.string.open_usage_access_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void updateUsageStatus() {
+        if (usageStatus == null || guardianPreferences == null || usageStatsReader == null) {
+            return;
+        }
+        if (!guardianPreferences.isDailyTimeLimitEnabled()) {
+            usageStatus.setText(R.string.daily_time_limit_disabled);
+            return;
+        }
+        if (!usageStatsReader.hasUsageAccess()) {
+            usageStatus.setText(R.string.usage_access_not_enabled);
+            return;
+        }
+        long remaining = GuardianTimeBudget.getRemainingMillis(guardianPreferences, usageStatsReader);
+        if (remaining < 0L) {
+            usageStatus.setText(R.string.usage_data_unavailable);
+        } else if (remaining == 0L) {
+            usageStatus.setText(R.string.daily_time_used);
+        } else {
+            long minutes = remaining / 60_000L;
+            long hours = minutes / 60L;
+            long mins = minutes % 60L;
+            usageStatus.setText(getString(R.string.time_remaining_today, hours, mins));
+        }
     }
 }
