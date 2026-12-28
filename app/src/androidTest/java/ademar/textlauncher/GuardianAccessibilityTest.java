@@ -67,7 +67,7 @@ public final class GuardianAccessibilityTest {
         try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
             onView(withId(R.id.filter)).check(matches(allOf(
                     isDisplayed(),
-                    hasContentDescription()
+                    withHint(R.string.filter)
             )));
             onView(withId(R.id.open_parent_controls)).check(matches(allOf(
                     isDisplayed(),

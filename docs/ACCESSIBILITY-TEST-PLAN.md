@@ -5,7 +5,8 @@ Accessibility is a release requirement, not optional polish.
 ## Design rules
 
 - The launcher has a visible, labelled Parent controls button. A long-press gesture is not the only way into parent settings.
-- Search, clear-search, the approved-app list, learning websites and every parent action have meaningful labels.
+- Search, clear-search, the approved-app list, learning websites and every parent action have meaningful labels. Editable fields use their visible label and hint; do not add a conflicting contentDescription to an EditText, because it can mask its current value for screen readers.
+- Editable fields use their visible label and hint. Do not add a conflicting `contentDescription` to an `EditText`, because it can mask the field's current value for screen readers.
 - Parent settings are scrollable so no control is stranded below the screen.
 - Text uses scalable Android text units; app names may use multiple lines.
 - Child-mode Device Owner policy explicitly clears the permitted-accessibility-services restriction. TalkBack, SandFly and other user-selected accessibility services are not disabled or replaced.

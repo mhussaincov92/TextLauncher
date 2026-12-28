@@ -4,6 +4,14 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 
 ## Current foundation
 
+## First-run setup
+
+- The first-run wizard is being specified in [FIRST-RUN-SETUP-WIZARD.md](FIRST-RUN-SETUP-WIZARD.md).
+- The wizard must save progress locally, explain each Android setting before opening it, and show a review screen before committing the parent's choices.
+- Choosing Little Guardian as the Home app and granting Usage Access are explicit Android Settings actions. The app must verify the result when the parent returns.
+- The wizard must not provision Device Owner or apply lockdown policies. Stronger device-management policies remain a separate, parent-initiated phase after rollback and recovery are tested.
+
+
 - Parent PIN and local settings.
 - Parent-approved app list and HTTPS learning-sites browser.
 - Combined daily app-and-browser allowance, plus parent-granted extra time for today.

@@ -251,7 +251,6 @@ public final class Activity extends android.app.Activity implements
         list.setOnItemLongClickListener(this);
         filter.addTextChangedListener(this);
         filter.setOnEditorActionListener(this);
-        filter.setContentDescription(getString(R.string.search_apps_description));
         parentControlsButton.setContentDescription(getString(R.string.parent_controls_button_description));
         parentControlsButton.setOnClickListener(view -> showParentPinDialog());
         clear.setOnClickListener(this);

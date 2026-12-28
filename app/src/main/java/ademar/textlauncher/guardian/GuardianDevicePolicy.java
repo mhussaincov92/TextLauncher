@@ -138,29 +138,82 @@ public final class GuardianDevicePolicy {
             return false;
         }
 
+        // Recovery is best-effort: one failed policy reset must not prevent
+        // the remaining safety policies from being removed.
+        boolean recovered = true;
+
         try {
-            setApprovedAppsSuspended(approvedPackages, false);
+            String[] stillSuspended = setApprovedAppsSuspended(approvedPackages, false);
+            if (stillSuspended.length > 0) {
+                recovered = false;
+            }
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
             Set<String> protectedServices = GuardianProtectedServicePackages.getProtectedPackages(context);
             if (!protectedServices.isEmpty()) {
-                // Also recover speech/accessibility services left suspended by
-                // an older build before the protected-service filter existed.
-                dpm.setPackagesSuspended(admin, protectedServices.toArray(new String[0]), false);
+                String[] stillSuspended = dpm.setPackagesSuspended(
+                        admin, protectedServices.toArray(new String[0]), false);
+                if (stillSuspended.length > 0) {
+                    recovered = false;
+                }
             }
-            for (String restriction : CHILD_MODE_RESTRICTIONS) {
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        for (String restriction : CHILD_MODE_RESTRICTIONS) {
+            try {
                 dpm.clearUserRestriction(admin, restriction);
+            } catch (RuntimeException exception) {
+                recovered = false;
             }
+        }
+
+        try {
             // Null removes any accessibility-service allowlist restriction.
             dpm.setPermittedAccessibilityServices(admin, null);
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
             dpm.setStatusBarDisabled(admin, false);
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
+            // Undo the app-uninstall block installed by enableChildMode().
+            dpm.setUninstallBlocked(admin, context.getPackageName(), false);
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
+            // Undo the forced Home-app choice installed by enableChildMode().
+            dpm.clearPackagePersistentPreferredActivities(admin, context.getPackageName());
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
             dpm.setLockTaskPackages(admin, new String[] { context.getPackageName() });
+        } catch (RuntimeException exception) {
+            recovered = false;
+        }
+
+        try {
             if (activity != null && activityManager != null
                     && activityManager.getLockTaskModeState() != ActivityManager.LOCK_TASK_MODE_NONE) {
                 activity.stopLockTask();
             }
-            return true;
         } catch (RuntimeException exception) {
-            return false;
+            recovered = false;
         }
+        return recovered;
     }
 
     public boolean isPackageAllowedInLockTask(String packageName) {
