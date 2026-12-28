@@ -44,6 +44,12 @@
     <string name="daily_time_limit">Daily time limit</string>
     <string name="daily_time_limit_help">Choose the total number of minutes available each day across approved apps and learning websites.</string>
     <string name="daily_limit_minutes_hint">Minutes per day (1 to 1440)</string>
+    <string name="grant_extra_time">Grant extra time for today</string>
+    <string name="extra_time_minutes_hint">Additional minutes (1 to 1440)</string>
+    <string name="extra_time_help">Add minutes to the normal daily allowance. This top-up expires at the next local midnight. Already granted today: %1$d minutes. A maximum of 1440 extra minutes may be granted per day.</string>
+    <string name="apply_extra_time">Apply extra time</string>
+    <string name="extra_time_granted">Extra time updated. Total extra time for today: %1$d minutes.</string>
+    <string name="extra_time_daily_cap_reached">Enter 1 to 1440 minutes. The combined extra-time grants cannot exceed 1440 minutes today.</string>
     <string name="save_time_limit">Save time limit</string>
     <string name="disable_time_limit">Disable time limit</string>
     <string name="enter_valid_minutes">Enter a whole number of minutes.</string>
@@ -55,6 +61,7 @@
     <string name="open_usage_access_failed">Could not open Usage Access settings.</string>
     <string name="usage_data_unavailable">Android app usage data is not available yet.</string>
     <string name="time_remaining_today">Time remaining today: %1$d hours %2$d minutes.</string>
+    <string name="time_remaining_today_with_extra">Time remaining today: %1$d hours %2$d minutes. Parent-granted extra time: %3$d minutes.</string>
     <string name="daily_time_used">The daily allowance has been used. Ask your parent for more time.</string>
     <string name="device_owner_active">Device Owner is active. Child mode is paused while you are in parent controls.</string>
     <string name="device_owner_not_active">Device Owner is not active. The child screen is a preview only; full lockdown needs safe Device Owner provisioning and recovery testing.</string>

@@ -24,6 +24,10 @@ public final class GuardianTimeBudget {
         }
         long webUsage = preferences.getWebsiteUsageMillisToday();
         long totalUsed = DailyTimeBudget.totalUsedMillis(appUsage, webUsage);
-        return DailyTimeBudget.remainingMillis(preferences.getDailyLimitMinutes(), totalUsed);
+        return DailyTimeBudget.remainingMillis(
+                preferences.getDailyLimitMinutes(),
+                preferences.getExtraTimeMinutesToday(),
+                totalUsed
+        );
     }
 }

@@ -441,6 +441,9 @@ public final class Activity extends android.app.Activity implements
         updateUsageStatus();
 
         addAdminButton(root, getString(R.string.daily_time_limit), this::showDailyTimeLimitDialog);
+        if (guardianPreferences.isDailyTimeLimitEnabled()) {
+            addAdminButton(root, getString(R.string.grant_extra_time), this::showGrantExtraTimeDialog);
+        }
         addAdminButton(root, getString(R.string.open_usage_access_settings), this::openUsageAccessSettings);
 
         TextView timeNote = new TextView(this);
@@ -828,6 +831,42 @@ public final class Activity extends android.app.Activity implements
         dialog.show();
     }
 
+    private void showGrantExtraTimeDialog() {
+        EditText minutesInput = new EditText(this);
+        minutesInput.setSingleLine(true);
+        minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minutesInput.setHint(R.string.extra_time_minutes_hint);
+
+        int alreadyGranted = guardianPreferences.getExtraTimeMinutesToday();
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.grant_extra_time)
+                .setMessage(getString(R.string.extra_time_help, alreadyGranted))
+                .setView(padded(minutesInput))
+                .setPositiveButton(R.string.apply_extra_time, null)
+                .setNegativeButton(android.R.string.cancel, (d, which) -> showParentSettings())
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            String raw = minutesInput.getText().toString().trim();
+            int minutes;
+            try {
+                minutes = Integer.parseInt(raw);
+            } catch (NumberFormatException exception) {
+                minutesInput.setError(getString(R.string.enter_valid_minutes));
+                return;
+            }
+            try {
+                int total = guardianPreferences.addExtraTimeMinutesToday(minutes);
+                Toast.makeText(this, getString(R.string.extra_time_granted, total), Toast.LENGTH_LONG).show();
+                dialog.dismiss();
+                showParentSettings();
+            } catch (IllegalArgumentException exception) {
+                minutesInput.setError(getString(R.string.extra_time_daily_cap_reached));
+            }
+        }));
+        dialog.setOnCancelListener(d -> showParentSettings());
+        dialog.show();
+    }
+
     private void openUsageAccessSettings() {
         try {
             startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
@@ -857,7 +896,15 @@ public final class Activity extends android.app.Activity implements
             long minutes = remaining / 60_000L;
             long hours = minutes / 60L;
             long mins = minutes % 60L;
-            usageStatus.setText(getString(R.string.time_remaining_today, hours, mins));
+            int extraMinutes = guardianPreferences.getExtraTimeMinutesToday();
+            if (extraMinutes > 0) {
+                usageStatus.setText(getString(
+                        R.string.time_remaining_today_with_extra,
+                        hours, mins, extraMinutes
+                ));
+            } else {
+                usageStatus.setText(getString(R.string.time_remaining_today, hours, mins));
+            }
         }
     }
 }

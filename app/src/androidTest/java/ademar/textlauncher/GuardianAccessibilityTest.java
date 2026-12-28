@@ -44,7 +44,12 @@ public final class GuardianAccessibilityTest {
     @Before
     public void prepareParentSetup() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        new GuardianPreferences(context).setParentPin(TEST_PARENT_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        preferences.setParentPin(TEST_PARENT_PIN);
+        preferences.setDailyTimeLimitEnabled(true);
+        preferences.setDailyLimitMinutes(60);
     }
 
     @Test
@@ -94,6 +99,29 @@ public final class GuardianAccessibilityTest {
             pressBack();
             onView(withId(R.id.open_parent_controls)).check(matches(isDisplayed()));
         }
+    }
+
+    @Test
+    public void parentCanGrantExtraTimeThroughTheParentControls() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+            onView(withText(R.string.grant_extra_time))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable())))
+                    .perform(click());
+            onView(withHint(R.string.extra_time_minutes_hint))
+                    .check(matches(isDisplayed()))
+                    .perform(typeText("15"));
+            onView(withText(R.string.apply_extra_time)).perform(click());
+        }
+
+        assertTrue("Parent grant should be stored for the current local day",
+                new GuardianPreferences(context).getExtraTimeMinutesToday() == 15);
     }
 
     @Test

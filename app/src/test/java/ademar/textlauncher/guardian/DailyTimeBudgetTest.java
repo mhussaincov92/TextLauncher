@@ -28,6 +28,25 @@ public class DailyTimeBudgetTest {
     @Test(expected = IllegalArgumentException.class) public void rejectsLimitOverTwentyFourHours() {
         DailyTimeBudget.remainingMillis(1441, 0L);
     }
+    @Test public void parentExtraTimeExtendsTheNormalDailyAllowance() {
+        assertEquals(75L * 60_000L, DailyTimeBudget.remainingMillis(60, 15, 0L));
+        assertEquals(15L * 60_000L, DailyTimeBudget.remainingMillis(60, 15, 60L * 60_000L));
+    }
+    @Test public void extraTimeIsAddedToExistingGrant() {
+        assertEquals(45, DailyTimeBudget.addExtraTimeMinutes(30, 15));
+    }
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsExtraTimeGrantBeyondDailyCap() {
+        DailyTimeBudget.addExtraTimeMinutes(1_430, 15);
+    }
+    @Test public void extraTimeExpiresWhenLocalDateChanges() {
+        assertEquals(45, DailyTimeBudget.extraTimeMinutesForDate("2026-12-28", "2026-12-28", 45));
+        assertEquals(0, DailyTimeBudget.extraTimeMinutesForDate("2026-12-28", "2026-12-29", 45));
+    }
+    @Test public void corruptedStoredExtraTimeIsSafelyClamped() {
+        assertEquals(1_440, DailyTimeBudget.extraTimeMinutesForDate("2026-12-28", "2026-12-28", 2_000));
+        assertEquals(0, DailyTimeBudget.extraTimeMinutesForDate("2026-12-28", "2026-12-28", -5));
+    }
     @Test public void combinesApprovedAppAndWebsiteUsage() {
         assertEquals(2_700_000L, DailyTimeBudget.totalUsedMillis(1_800_000L, 900_000L));
     }

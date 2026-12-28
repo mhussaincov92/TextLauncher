@@ -29,6 +29,8 @@ public final class GuardianPreferences {
     private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
     private static final String KEY_WEBSITE_USAGE_DATE = "website_usage_date";
     private static final String KEY_WEBSITE_USAGE_MILLIS = "website_usage_millis";
+    private static final String KEY_EXTRA_TIME_DATE = "extra_time_date";
+    private static final String KEY_EXTRA_TIME_MINUTES = "extra_time_minutes";
     private static final int PIN_ITERATIONS = 120_000;
     private static final int PIN_BITS = 256;
     private static final long LOCKOUT_MILLIS = 30_000L;
@@ -158,8 +160,39 @@ public final class GuardianPreferences {
         preferences.edit().putInt(KEY_DAILY_LIMIT_MINUTES, minutes).apply();
     }
 
+    /** Returns the local calendar date used for daily allowance resets. */
     private static String todayKey() {
         return LocalDate.now().toString();
+    }
+
+    private int ensureExtraTimeForDate(String today) {
+        String savedDay = preferences.getString(KEY_EXTRA_TIME_DATE, "");
+        int storedMinutes = preferences.getInt(KEY_EXTRA_TIME_MINUTES, 0);
+        int current = DailyTimeBudget.extraTimeMinutesForDate(savedDay, today, storedMinutes);
+        if (!today.equals(savedDay)) {
+            preferences.edit()
+                    .putString(KEY_EXTRA_TIME_DATE, today)
+                    .putInt(KEY_EXTRA_TIME_MINUTES, 0)
+                    .apply();
+        }
+        return current;
+    }
+
+    /** Extra minutes granted by a parent, automatically expired on the next local date. */
+    public synchronized int getExtraTimeMinutesToday() {
+        return ensureExtraTimeForDate(todayKey());
+    }
+
+    /** Adds minutes to today's existing grant; at most 24 extra hours per local day. */
+    public synchronized int addExtraTimeMinutesToday(int minutes) {
+        String today = todayKey();
+        int current = ensureExtraTimeForDate(today);
+        int total = DailyTimeBudget.addExtraTimeMinutes(current, minutes);
+        preferences.edit()
+                .putString(KEY_EXTRA_TIME_DATE, today)
+                .putInt(KEY_EXTRA_TIME_MINUTES, total)
+                .apply();
+        return total;
     }
 
     private void ensureWebsiteUsageIsForToday() {
