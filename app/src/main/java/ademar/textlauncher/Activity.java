@@ -1,6 +1,11 @@
 package ademar.textlauncher;
 
 import android.app.AlertDialog;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.speech.tts.TextToSpeech;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.accessibility.AccessibilityManager;
 import android.content.BroadcastReceiver;
 import android.content.ClipboardManager;
 import android.content.ClipData;
@@ -67,7 +72,10 @@ public final class Activity extends android.app.Activity implements
     private EditText filter;
     private ImageView clear;
     private TextView learningSitesButton;
+    private Button parentControlsButton;
     private TextView emptyApps;
+    private TextView accessibilityStatus;
+    private TextToSpeech speechTestEngine;
     private BroadcastReceiver broadcastReceiver;
     private GuardianPreferences guardianPreferences;
     private GuardianDevicePolicy devicePolicy;
@@ -118,10 +126,23 @@ public final class Activity extends android.app.Activity implements
             }
         }
         updateUsageStatus();
+        updateAccessibilityStatus();
+    }
+
+    @Override
+    protected void onPause() {
+        if (speechTestEngine != null) {
+            speechTestEngine.stop();
+        }
+        super.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (speechTestEngine != null) {
+            speechTestEngine.shutdown();
+            speechTestEngine = null;
+        }
         if (broadcastReceiver != null) {
             unregisterReceiver(broadcastReceiver);
         }
@@ -206,6 +227,7 @@ public final class Activity extends android.app.Activity implements
         filter = findViewById(R.id.filter);
         clear = findViewById(R.id.clear_filter);
         learningSitesButton = findViewById(R.id.learning_sites);
+        parentControlsButton = findViewById(R.id.open_parent_controls);
         emptyApps = findViewById(R.id.empty_apps);
 
         list.setAdapter(adapter);
@@ -214,11 +236,9 @@ public final class Activity extends android.app.Activity implements
         list.setOnItemLongClickListener(this);
         filter.addTextChangedListener(this);
         filter.setOnEditorActionListener(this);
-        filter.setContentDescription(getString(R.string.parent_search_description));
-        filter.setOnLongClickListener(view -> {
-            showParentPinDialog();
-            return true;
-        });
+        filter.setContentDescription(getString(R.string.search_apps_description));
+        parentControlsButton.setContentDescription(getString(R.string.parent_controls_button_description));
+        parentControlsButton.setOnClickListener(view -> showParentPinDialog());
         clear.setOnClickListener(this);
         learningSitesButton.setOnClickListener(view -> openLearningSites());
 
@@ -283,7 +303,7 @@ public final class Activity extends android.app.Activity implements
             ViewGroup.LayoutParams raw = listView.getLayoutParams();
             if (raw instanceof ViewGroup.MarginLayoutParams) {
                 ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) raw;
-                params.topMargin = hasSites ? dp(116) : dp(60);
+                params.topMargin = hasSites ? dp(172) : dp(116);
                 listView.setLayoutParams(params);
             }
         }
@@ -420,6 +440,27 @@ public final class Activity extends android.app.Activity implements
         timeNote.setPadding(0, dp(8), 0, dp(12));
         root.addView(timeNote);
 
+        TextView accessibilityHeading = new TextView(this);
+        accessibilityHeading.setText(R.string.accessibility_and_speech);
+        accessibilityHeading.setTextSize(21f);
+        accessibilityHeading.setPadding(0, dp(16), 0, dp(8));
+        root.addView(accessibilityHeading);
+
+        accessibilityStatus = new TextView(this);
+        accessibilityStatus.setTextSize(15f);
+        accessibilityStatus.setPadding(0, dp(4), 0, dp(8));
+        root.addView(accessibilityStatus);
+        updateAccessibilityStatus();
+
+        TextView accessibilityNote = new TextView(this);
+        accessibilityNote.setText(R.string.accessibility_note);
+        accessibilityNote.setPadding(0, dp(4), 0, dp(8));
+        root.addView(accessibilityNote);
+
+        addAdminButton(root, getString(R.string.open_accessibility_settings), this::openAccessibilitySettings);
+        addAdminButton(root, getString(R.string.open_text_to_speech_settings), this::openTextToSpeechSettings);
+        addAdminButton(root, getString(R.string.test_current_speech_engine), this::testCurrentSpeechEngine);
+
         TextView ownerStatus = new TextView(this);
         ownerStatus.setText(devicePolicy.isDeviceOwner()
                 ? R.string.device_owner_active
@@ -433,6 +474,100 @@ public final class Activity extends android.app.Activity implements
             addAdminButton(root, getString(R.string.preview_child_launcher), this::bindChildScreen);
         }
         setContentView(root);
+    }
+
+    private void updateAccessibilityStatus() {
+        if (accessibilityStatus == null) {
+            return;
+        }
+        AccessibilityManager manager =
+                (AccessibilityManager) getSystemService(ACCESSIBILITY_SERVICE);
+        if (manager == null || !manager.isEnabled()) {
+            accessibilityStatus.setText(R.string.no_spoken_accessibility_services);
+            return;
+        }
+
+        List<AccessibilityServiceInfo> spokenServices =
+                manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_SPOKEN);
+        if (spokenServices == null || spokenServices.isEmpty()) {
+            accessibilityStatus.setText(R.string.no_spoken_accessibility_services);
+            return;
+        }
+
+        StringBuilder names = new StringBuilder();
+        for (AccessibilityServiceInfo service : spokenServices) {
+            if (service.getResolveInfo() == null) {
+                continue;
+            }
+            CharSequence label = service.getResolveInfo().loadLabel(getPackageManager());
+            if (label == null || label.length() == 0) {
+                continue;
+            }
+            if (names.length() > 0) {
+                names.append(", ");
+            }
+            names.append(label);
+        }
+        if (names.length() == 0) {
+            accessibilityStatus.setText(R.string.no_spoken_accessibility_services);
+        } else {
+            accessibilityStatus.setText(getString(R.string.spoken_accessibility_services, names));
+        }
+    }
+
+    private void openAccessibilitySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (RuntimeException exception) {
+            Toast.makeText(this, R.string.open_system_settings_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void openTextToSpeechSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_TEXT_TO_SPEECH_SETTINGS));
+        } catch (RuntimeException exception) {
+            Toast.makeText(this, R.string.open_system_settings_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /**
+     * Tests Android's currently selected TTS engine without changing the
+     * device-wide choice. This is the same Android TTS service used by TalkBack.
+     */
+    private void testCurrentSpeechEngine() {
+        if (speechTestEngine != null) {
+            speechTestEngine.stop();
+            speechTestEngine.shutdown();
+            speechTestEngine = null;
+        }
+
+        final TextToSpeech[] pendingEngine = new TextToSpeech[1];
+        pendingEngine[0] = new TextToSpeech(this, status ->
+                new Handler(Looper.getMainLooper()).post(() -> {
+                    TextToSpeech engine = pendingEngine[0];
+                    if (engine == null || engine != speechTestEngine) {
+                        return;
+                    }
+                    if (status != TextToSpeech.SUCCESS) {
+                        Toast.makeText(this, R.string.speech_engine_unavailable, Toast.LENGTH_LONG).show();
+                        engine.shutdown();
+                        speechTestEngine = null;
+                        return;
+                    }
+                    int result = engine.speak(
+                            getString(R.string.speech_test_phrase),
+                            TextToSpeech.QUEUE_ADD,
+                            null,
+                            "little_guardian_speech_test"
+                    );
+                    if (result == TextToSpeech.ERROR) {
+                        Toast.makeText(this, R.string.speech_test_failed, Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, R.string.speech_test_started, Toast.LENGTH_SHORT).show();
+                    }
+                }));
+        speechTestEngine = pendingEngine[0];
     }
 
     private void pauseChildModeForParent() {
@@ -488,7 +623,9 @@ public final class Activity extends android.app.Activity implements
     private Button addAdminButton(LinearLayout root, String label, Runnable action) {
         Button button = new Button(this);
         button.setText(label);
+        button.setContentDescription(label);
         button.setAllCaps(false);
+        button.setMinHeight(dp(56));
         button.setOnClickListener(view -> action.run());
         root.addView(button, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));

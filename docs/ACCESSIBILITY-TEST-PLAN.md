@@ -1,0 +1,36 @@
+# Little Guardian accessibility and speech test plan
+
+Accessibility is a release requirement, not optional polish.
+
+## Design rules
+
+- The launcher has a visible, labelled Parent controls button. A long-press gesture is not the only way into parent settings.
+- Search, clear-search, the approved-app list, learning websites and every parent action have meaningful labels.
+- Parent settings are scrollable so no control is stranded below the screen.
+- Text uses scalable Android text units; app names may use multiple lines.
+- Child-mode Device Owner policy explicitly clears the permitted-accessibility-services restriction. TalkBack, SandFly and other user-selected accessibility services are not disabled or replaced.
+- Little Guardian never changes the default TTS engine. The parent can open Android Accessibility and Text-to-speech settings and test the currently selected engine.
+
+## Speech support
+
+TalkBack and similar screen readers are Android Accessibility Services. eSpeak-NG is a Text-to-speech engine. These are different Android components: the screen reader sends speech through the currently selected TTS engine.
+
+The speech test button initializes Android's current default engine and speaks a short test phrase. It does not select a new engine or bundle a voice. eSpeak-NG should therefore remain selectable through Android Text-to-speech settings and can be checked with the speech-test button once installed.
+
+## Automated checks
+
+GuardianAccessibilityTest runs on an Android 12 (API 31) emulator. It enables Espresso AccessibilityChecks, verifies the child launcher controls expose labels, enters the parent area through its labelled button, and checks that the accessibility and speech settings shortcuts are present.
+
+The regular JVM test suite also validates app-policy and time-budget logic.
+
+## Manual release checks
+
+Automation cannot replace real screen-reader use. Before a candidate APK is offered for the tablet or Moto:
+
+1. Navigate the entire child screen with TalkBack and SandFly; verify every item is announced and activated in a logical order.
+2. Repeat with eSpeak-NG selected as Android's default TTS engine; verify screen-reader speech, launcher navigation, parent PIN entry and browser controls.
+3. Verify that starting and pausing protected child mode does not stop, hide or disallow the active accessibility service.
+4. Test large font, display scaling, portrait/landscape and a device restart.
+5. Confirm the user can reach Android accessibility and TTS settings in parent mode.
+
+A green emulator build is not a claim that the actual tablet's vendor ROM or every installed speech engine has been validated.

@@ -1,6 +1,12 @@
 <resources>
     <string name="app_name">Little Guardian</string>
     <string name="filter">Find an approved app</string>
+    <string name="search_apps_description">Search approved apps</string>
+    <string name="clear_search">Clear app search</string>
+    <string name="approved_apps_list">Approved apps</string>
+    <string name="open_parent_controls">Parent controls</string>
+    <string name="parent_controls_button_description">Open parent controls. A parent PIN is required.</string>
+    <string name="learning_sites_button_description">Open the parent-approved learning websites.</string>
     <string name="device_admin_description">Allows Little Guardian to enforce parent-approved child mode when enabled by the parent.</string>
     <string name="learning_sites">Learning websites</string>
     <string name="no_approved_apps">No apps have been approved yet. Ask your parent to add learning apps or games.</string>
@@ -58,6 +64,18 @@
     <string name="learning_site_page">Approved learning website</string>
     <string name="website_certificate_error">The website certificate could not be verified. The page was blocked.</string>
     <string name="downloads_disabled">Downloads are disabled in child mode.</string>
+    <string name="accessibility_and_speech">Accessibility and speech</string>
+    <string name="accessibility_note">TalkBack and other screen readers are managed by Android. Little Guardian does not turn off accessibility services or change the selected speech engine. Use Android Text-to-speech settings to choose eSpeak NG or another installed voice.</string>
+    <string name="open_accessibility_settings">Open Android accessibility settings</string>
+    <string name="open_text_to_speech_settings">Open Android text-to-speech settings</string>
+    <string name="test_current_speech_engine">Test the current speech engine</string>
+    <string name="speech_test_phrase">Little Guardian speech test. If you can hear this, the current Android speech engine is working.</string>
+    <string name="speech_test_started">A short test is being spoken by the current Android speech engine.</string>
+    <string name="speech_engine_unavailable">Android could not start the current speech engine. Check Text-to-speech settings.</string>
+    <string name="speech_test_failed">The current speech engine could not speak the test phrase.</string>
+    <string name="no_spoken_accessibility_services">No spoken accessibility service is currently reported as enabled. You can enable TalkBack or another screen reader in Android accessibility settings.</string>
+    <string name="spoken_accessibility_services">Enabled spoken accessibility services: %1$s</string>
+    <string name="open_system_settings_failed">Android could not open that settings page.</string>
     <string name="start_child_mode">Start protected child mode</string>
     <string name="preview_child_launcher">Return to child launcher preview</string>
     <string name="child_mode_requires_time_limit">Set a daily time limit before starting protected child mode.</string>

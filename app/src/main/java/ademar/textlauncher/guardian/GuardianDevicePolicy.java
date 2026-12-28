@@ -68,6 +68,9 @@ public final class GuardianDevicePolicy {
             addIfInstalled(lockTaskPackages, "com.android.permissioncontroller");
             addIfInstalled(lockTaskPackages, "com.google.android.permissioncontroller");
 
+            // Never lock out TalkBack, SandFly or another parent-selected
+            // accessibility service while enabling child mode.
+            dpm.setPermittedAccessibilityServices(admin, null);
             dpm.setLockTaskPackages(admin, lockTaskPackages.toArray(new String[0]));
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
@@ -129,6 +132,8 @@ public final class GuardianDevicePolicy {
             for (String restriction : CHILD_MODE_RESTRICTIONS) {
                 dpm.clearUserRestriction(admin, restriction);
             }
+            // Null removes any accessibility-service allowlist restriction.
+            dpm.setPermittedAccessibilityServices(admin, null);
             dpm.setStatusBarDisabled(admin, false);
             dpm.setLockTaskPackages(admin, new String[] { context.getPackageName() });
             if (activity != null && activityManager != null

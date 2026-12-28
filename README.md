@@ -29,6 +29,14 @@ The original launcher is installed as 'ademar.textlauncher'. This fork builds as
 
 Run './gradlew testDebugUnitTest assembleDebug'. The installable debug APK is written to 'app/build/outputs/apk/debug/app-debug.apk'. GitHub Actions also publishes it as an artifact.
 
+## Accessibility and speech
+
+Accessibility is a release requirement. The child launcher has an explicit Parent controls button, labelled search and app-list controls, a scrollable parent screen, and Android settings shortcuts for Accessibility and Text-to-speech. Child-mode Device Owner policy clears the accessibility-service allowlist restriction so TalkBack, SandFly and other chosen services remain permitted.
+
+eSpeak-NG is a Text-to-speech engine rather than a screen reader. Little Guardian does not change the selected engine; a parent can test the current Android TTS engine from parent controls. An Android 12 emulator test enables Espresso AccessibilityChecks and verifies the key launcher and parent controls. Real TalkBack/SandFly/eSpeak-NG checks remain a required manual release gate.
+
+See docs/ACCESSIBILITY-TEST-PLAN.md.
+
 ## Website and application policy
 
 Parent entries are hostnames (for example, school.example.org), not complete URLs. Each approved host also allows its subdomains. Top-level browser navigation in the built-in learning-sites browser is restricted to HTTPS hosts on the approved list. External downloads are disabled. External browsers, Android Settings, the app store, installers, file managers and launcher packages are excluded from the parent app picker.
