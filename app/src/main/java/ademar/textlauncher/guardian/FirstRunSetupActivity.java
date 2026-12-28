@@ -562,7 +562,13 @@ public final class FirstRunSetupActivity extends Activity {
         view.setTypeface(null, android.graphics.Typeface.BOLD);
         view.setPadding(0, 0, 0, dp(16));
         view.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
         root.addView(view);
+        view.post(() -> {
+            view.requestFocus();
+            view.announceForAccessibility(view.getText());
+        });
     }
 
     private void body(LinearLayout root, int id) {
