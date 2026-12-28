@@ -25,6 +25,7 @@ public final class GuardianPreferences {
     private static final String KEY_ALLOWED_APPS = "approved_app_packages";
     private static final String KEY_ALLOWED_DOMAINS = "approved_domains";
     private static final String KEY_CHILD_MODE = "child_mode_enabled";
+    private static final String KEY_POLICY_RECOVERY_REQUIRED = "policy_recovery_required";
     private static final String KEY_DAILY_LIMIT_ENABLED = "daily_limit_enabled";
     private static final String KEY_DAILY_LIMIT_MINUTES = "daily_limit_minutes";
     private static final String KEY_WEBSITE_USAGE_DATE = "website_usage_date";
@@ -304,5 +305,14 @@ public final class GuardianPreferences {
 
     public void setChildModeEnabled(boolean enabled) {
         preferences.edit().putBoolean(KEY_CHILD_MODE, enabled).apply();
+    }
+
+    /** True when Android reported that one or more child-mode policies still need recovery. */
+    public boolean isPolicyRecoveryRequired() {
+        return preferences.getBoolean(KEY_POLICY_RECOVERY_REQUIRED, false);
+    }
+
+    public void setPolicyRecoveryRequired(boolean required) {
+        preferences.edit().putBoolean(KEY_POLICY_RECOVERY_REQUIRED, required).apply();
     }
 }

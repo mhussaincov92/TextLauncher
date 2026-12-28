@@ -131,6 +131,13 @@ public final class Activity extends android.app.Activity implements
                     GuardianUsageMonitorService.stop(this);
                 }
                 devicePolicy.startLockTaskIfPermitted(this);
+            } else {
+                guardianPreferences.setChildModeEnabled(false);
+                GuardianUsageMonitorService.stop(this);
+                boolean recovered = devicePolicy.pauseChildModeForParent(
+                        this, guardianPreferences.getApprovedAppPackages());
+                guardianPreferences.setPolicyRecoveryRequired(!recovered);
+                Toast.makeText(this, R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
             }
         }
         updateUsageStatus();
@@ -503,6 +510,15 @@ public final class Activity extends android.app.Activity implements
         ownerStatus.setPadding(0, dp(8), 0, dp(8));
         root.addView(ownerStatus);
 
+        if (guardianPreferences.isPolicyRecoveryRequired()) {
+            TextView recoveryWarning = new TextView(this);
+            recoveryWarning.setText(R.string.policy_recovery_required);
+            recoveryWarning.setTextSize(16f);
+            recoveryWarning.setPadding(0, dp(8), 0, dp(8));
+            root.addView(recoveryWarning);
+            addAdminButton(root, getString(R.string.retry_policy_recovery), this::retryPolicyRecovery);
+        }
+
         if (devicePolicy.isDeviceOwner()) {
             addAdminButton(root, getString(R.string.start_child_mode), this::startProtectedChildMode);
         } else {
@@ -617,8 +633,26 @@ public final class Activity extends android.app.Activity implements
         guardianPreferences.setChildModeEnabled(false);
         GuardianUsageMonitorService.stop(this);
         if (devicePolicy.isDeviceOwner()) {
-            devicePolicy.pauseChildModeForParent(this, guardianPreferences.getApprovedAppPackages());
+            boolean recovered = devicePolicy.pauseChildModeForParent(
+                    this, guardianPreferences.getApprovedAppPackages());
+            guardianPreferences.setPolicyRecoveryRequired(!recovered);
+            if (!recovered) {
+                Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
+            }
+        } else {
+            guardianPreferences.setPolicyRecoveryRequired(true);
+            Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void retryPolicyRecovery() {
+        boolean recovered = devicePolicy.pauseChildModeForParent(
+                this, guardianPreferences.getApprovedAppPackages());
+        guardianPreferences.setPolicyRecoveryRequired(!recovered);
+        Toast.makeText(this, recovered
+                ? R.string.policy_recovery_succeeded
+                : R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
+        showParentSettings();
     }
 
     private void startProtectedChildMode() {
@@ -643,7 +677,12 @@ public final class Activity extends android.app.Activity implements
         }
 
         if (!devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {
-            Toast.makeText(this, R.string.child_mode_policy_failed, Toast.LENGTH_LONG).show();
+            boolean recovered = devicePolicy.pauseChildModeForParent(
+                    this, guardianPreferences.getApprovedAppPackages());
+            guardianPreferences.setPolicyRecoveryRequired(!recovered);
+            Toast.makeText(this, recovered
+                    ? R.string.child_mode_policy_failed
+                    : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
             return;
         }
 
@@ -655,8 +694,12 @@ public final class Activity extends android.app.Activity implements
         } catch (RuntimeException exception) {
             guardianPreferences.setChildModeEnabled(false);
             GuardianUsageMonitorService.stop(this);
-            devicePolicy.pauseChildModeForParent(this, guardianPreferences.getApprovedAppPackages());
-            Toast.makeText(this, R.string.child_mode_start_failed, Toast.LENGTH_LONG).show();
+            boolean recovered = devicePolicy.pauseChildModeForParent(
+                    this, guardianPreferences.getApprovedAppPackages());
+            guardianPreferences.setPolicyRecoveryRequired(!recovered);
+            Toast.makeText(this, recovered
+                    ? R.string.child_mode_start_failed
+                    : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
         }
     }
 

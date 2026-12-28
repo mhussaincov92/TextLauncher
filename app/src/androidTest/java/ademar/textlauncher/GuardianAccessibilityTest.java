@@ -61,6 +61,20 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
+    public void policyRecoveryWarningIsStoredUntilRecoverySucceeds() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+
+        preferences.setPolicyRecoveryRequired(true);
+        assertTrue("A failed recovery must remain visible to the parent",
+                preferences.isPolicyRecoveryRequired());
+
+        preferences.setPolicyRecoveryRequired(false);
+        assertTrue("A successful retry clears the warning",
+                !preferences.isPolicyRecoveryRequired());
+    }
+
+    @Test
     public void childLauncherHasNamedSearchParentAndAppControls() {
         AccessibilityChecks.enable().setRunChecksFromRootView(true);
 
