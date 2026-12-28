@@ -333,10 +333,14 @@ public final class FirstRunSetupActivity extends Activity {
         reviewLine(root, preferences.isSetupDraftDailyLimitEnabled()
                 ? getString(R.string.setup_review_daily_on, preferences.getSetupDraftDailyLimitMinutes())
                 : getString(R.string.setup_review_daily_off));
-        reviewLine(root, getString(preferences.isSetupDraftDailyLimitEnabled() && usageStats.hasUsageAccess()
+        reviewLine(root, getString(usageStats.hasUsageAccess()
                 ? R.string.setup_review_usage_on : R.string.setup_review_usage_off));
         reviewLine(root, getString(homeSelected()
                 ? R.string.setup_review_home_on : R.string.setup_review_home_off));
+        if (!homeSelected()) {
+            body(root, R.string.setup_home_not_selected_before_finish);
+            button(root, R.string.setup_choose_home, this::chooseHome);
+        }
         if (preferences.isSetupDraftDailyLimitEnabled() && !usageStats.hasUsageAccess()) {
             body(root, R.string.setup_finish_needs_usage);
             button(root, R.string.setup_open_settings_again, () -> {
@@ -472,7 +476,9 @@ public final class FirstRunSetupActivity extends Activity {
     private void renderFinish() {
         LinearLayout content = content();
         title(content, R.string.setup_finish_title);
-        body(content, R.string.setup_finish_message);
+        body(content, homeSelected()
+                ? R.string.setup_finish_message
+                : R.string.setup_finish_message_home_not_selected);
         LinearLayout actions = vertical();
         button(actions, R.string.setup_finish_button, this::openLauncher);
         setScreen(content, actions);

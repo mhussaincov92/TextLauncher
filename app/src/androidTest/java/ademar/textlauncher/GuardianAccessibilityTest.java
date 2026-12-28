@@ -27,6 +27,7 @@ import org.junit.runner.RunWith;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.action.ViewActions.pressBack;
@@ -90,6 +91,81 @@ public final class GuardianAccessibilityTest {
         assertTrue("Website draft should survive reopening", reopened.getSetupDraftWebsites().contains("school.example.org"));
         assertTrue("Daily-limit choice should survive reopening", reopened.isSetupDraftDailyLimitEnabled());
         assertTrue("Daily minutes should survive reopening", reopened.getSetupDraftDailyLimitMinutes() == 45);
+    }
+
+    @Test
+    public void setupDoesNotStartUntilTheDeviceHasRebooted() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+
+        preferences.markSetupPrepared(77);
+        assertTrue("The setup must not start during the boot in which Home was chosen",
+                !preferences.activateSetupAfterBoot(77));
+        assertTrue("The wizard must remain inactive before a reboot",
+                !preferences.isSetupActive());
+        assertTrue("The wizard starts after the boot count increases",
+                preferences.activateSetupAfterBoot(78));
+    }
+
+    @Test
+    public void bootCompletedFallbackCanReleaseTheWizard() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+
+        preferences.markSetupPrepared(-1);
+        preferences.markSetupBootDetected();
+        assertTrue("A boot-completed broadcast is the fallback when the boot counter is unavailable",
+                preferences.activateSetupAfterBoot(-1));
+    }
+
+    @Test
+    public void parentCanCompleteTheWholeFirstRunWizardWithoutEnablingLockdown() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        preferences.markSetupPrepared(100);
+        preferences.markSetupBootDetected();
+        assertTrue(preferences.activateSetupAfterBoot(100));
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_welcome_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).perform(click());
+
+            onView(withText(R.string.setup_accessibility_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).perform(click());
+
+            onView(withText(R.string.setup_pin_title)).check(matches(isDisplayed()));
+            onView(withHint(R.string.setup_pin_new)).perform(typeText(TEST_PARENT_PIN), closeSoftKeyboard());
+            onView(withHint(R.string.setup_pin_confirm)).perform(typeText(TEST_PARENT_PIN), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+
+            onView(withText(R.string.setup_apps_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_save_apps)).perform(click());
+
+            onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).perform(click());
+
+            onView(withText(R.string.setup_time_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).perform(click());
+
+            onView(withText(R.string.setup_review_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_finish)).perform(click());
+            onView(withText(R.string.setup_finish_title)).check(matches(isDisplayed()));
+        }
+
+        GuardianPreferences saved = new GuardianPreferences(context);
+        assertTrue("The parent PIN must be saved", saved.isParentPinConfigured());
+        assertTrue("The reviewed setup must be committed", saved.isSetupCompleted());
+        assertTrue("First run must not enable protected child mode", !saved.isChildModeEnabled());
+        assertTrue("The daily timer remains off when the parent leaves it off",
+                !saved.isDailyTimeLimitEnabled());
     }
 
     @Test

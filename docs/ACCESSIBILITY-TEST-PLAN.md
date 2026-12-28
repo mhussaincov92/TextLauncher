@@ -51,3 +51,6 @@ A green emulator build is not a claim that the actual tablet's vendor ROM or eve
 - Final app, website and time settings are committed together only after review.
 - First-run setup never provisions Device Owner or applies device lockdown policies.
 - Manual TalkBack, SandFly and eSpeak-NG testing on the Unisoc tablet remains mandatory.
+
+- The Android 12 emulator walks through all seven wizard screens, saves a parent PIN, skips optional websites and daily time, finishes the local setup, and confirms that protected child mode remains off.
+- Boot-count gating and the BOOT_COMPLETED fallback are covered by instrumentation tests.

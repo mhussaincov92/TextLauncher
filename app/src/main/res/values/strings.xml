@@ -175,6 +175,8 @@
     <string name="setup_review_home_off">Home app: Little Guardian is not confirmed as the selected Home app.</string>
     <string name="setup_finish_title">Little Guardian is ready</string>
     <string name="setup_finish_message">Your choices have been saved on this tablet.\n\nLittle Guardian is now your Home screen. Your child will see the apps you approved here.\n\nImportant: the tablet has not been fully locked down. Stronger app blocking needs a separate Android device-management setup. We have not switched that on.</string>
+    <string name="setup_finish_message_home_not_selected">Your choices have been saved on this tablet.\n\nTo use Little Guardian as the main screen, choose it in Android Home settings. Your approved app list is ready, but Little Guardian is not currently selected as the Home app.\n\nThe tablet has not been fully locked down. Stronger app blocking needs a separate Android setup.</string>
+    <string name="setup_home_not_selected_before_finish">Little Guardian is no longer selected as the main screen. Choose it again before finishing setup.</string>
     <string name="setup_finish_button">Go to Little Guardian</string>
     <string name="setup_next">Next</string>
     <string name="setup_back">Back</string>
