@@ -28,7 +28,7 @@ References:
 ### Stage 0 — consent and lifecycle
 
 - **Implemented in the feature branch:** a clearly labelled parent-only control explains the test before showing Android's VPN permission screen; Start and Stop are separate actions.
-- The app checks the tracked Android networks for an existing VPN transport and refuses to replace one automatically. This is a best-effort check; it does not identify a VPN provider or defeat per-app VPN exclusions.
+- The app requests the normal `ACCESS_NETWORK_STATE` permission and checks tracked Android networks for an existing VPN transport. It refuses to replace one automatically. A missing permission, missing ConnectivityManager or failed network scan is an unknown state—not “no VPN”—and blocks startup. This remains a best-effort observation of networks visible to the app; Android's own `VpnService.prepare()` consent is the authoritative hand-off.
 - The service establishes one local IPv4 interface address, `10.77.0.1/32`, and deliberately configures zero routes and zero DNS servers. There is no packet reader, packet writer, forwarding socket or filtering engine in this stage.
 - A foreground notification says that no routes or DNS servers are installed. The parent screen reports the service state and provides Stop. On Android 14+, the service requests the `systemExempted` foreground-service type only after VPN consent; before Android 14 it uses the two-argument foreground API. If Android rejects the service type, startup fails closed and the error is shown.
 - Android VPN revocation closes the TUN descriptor and stops the service. Service destruction and explicit Stop also close the descriptor and remove the notification.

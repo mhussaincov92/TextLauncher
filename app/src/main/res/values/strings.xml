@@ -127,6 +127,9 @@
     <string name="network_filter_status_active">The test VPN interface is active. It has no routes and no DNS servers, so ordinary internet traffic stays on its normal network. Nothing is being filtered.</string>
     <string name="network_filter_status_error">Android could not start the test VPN. No filtering rules were applied. Check Android VPN settings and try again.</string>
     <string name="network_filter_status_other_vpn">Another VPN appears to be active. Little Guardian will not replace it. Stop the other VPN in Android settings first.</string>
+    <string name="network_filter_status_vpn_unknown">Little Guardian cannot check whether another VPN is active. It will not start until Android network status can be checked.</string>
+    <string name="network_filter_vpn_state_unknown_title">Cannot check VPN status</string>
+    <string name="network_filter_vpn_state_unknown_message">Little Guardian could not check Android network status. To avoid replacing another VPN, the test has not started. Check Android VPN settings and try again. No network settings have been changed.</string>
     <string name="network_filter_explanation_title">About the experimental VPN test</string>
     <string name="network_filter_explanation">Little Guardian will ask Android for permission to create a local VPN interface. This first test deliberately installs no network routes and no DNS servers. It does not read, block, redirect or filter your internet traffic, and it does not restrict any app. Android may show a VPN symbol and an ongoing notification while the empty test interface is active. The test will not start automatically after a restart. You can stop it here at any time.</string>
     <string name="network_filter_continue">Continue to Android permission</string>

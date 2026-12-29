@@ -29,7 +29,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
    - Keep browser-only policy clearly separate from device-wide network filtering.
 
 2. **Whole-device and per-app internet controls — current development area**
-   - The first VPN lifecycle slice is implemented on the feature branch: parent-only explanation, Android VPN consent, no-route/no-DNS TUN interface, visible foreground notification, explicit Stop, revoke cleanup and best-effort detection of an already active VPN.
+   - The first VPN lifecycle slice is implemented on the feature branch: parent-only explanation, Android VPN consent, no-route/no-DNS TUN interface, visible foreground notification, explicit Stop, revoke cleanup and active-VPN detection. The app declares ACCESS_NETWORK_STATE and fails closed if its scan cannot be completed.
    - The prototype declares itself not eligible for always-on VPN and never starts on boot. It does not inspect packets, route internet traffic or apply filtering rules.
    - The test tunnel setup is guarded by JVM assertions that its route and DNS lists remain empty; instrumentation checks the protected service declaration, accessible consent explanation, and Android VPN consent/start/Stop lifecycle.
    - Next, validate revoke and ordinary connectivity restoration on Android 12 emulator and Android 16 hardware before adding any packet reader.

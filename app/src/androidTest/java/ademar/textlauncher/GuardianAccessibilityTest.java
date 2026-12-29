@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianNetworkFilterService;
+import ademar.textlauncher.guardian.GuardianVpnAvailability;
 import ademar.textlauncher.guardian.GuardianNetworkFilterTunnelPlan;
 import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
 import ademar.textlauncher.guardian.LearningSitesActivity;
@@ -374,6 +375,11 @@ public final class GuardianAccessibilityTest {
         ResolveInfo resolved = context.getPackageManager().resolveService(intent,
                 PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_META_DATA);
 
+        assertEquals("Active-VPN detection requires ACCESS_NETWORK_STATE in the APK",
+                PackageManager.PERMISSION_GRANTED,
+                context.getPackageManager().checkPermission(
+                        android.Manifest.permission.ACCESS_NETWORK_STATE,
+                        context.getPackageName()));
         assertTrue("The VPN service must be registered with Android", resolved != null);
         assertTrue("Only Android may bind to the VPN service",
                 "android.permission.BIND_VPN_SERVICE".equals(resolved.serviceInfo.permission));
@@ -383,6 +389,12 @@ public final class GuardianAccessibilityTest {
                 resolved.serviceInfo.metaData != null
                         && !resolved.serviceInfo.metaData.getBoolean(
                                 "android.net.VpnService.SUPPORTS_ALWAYS_ON", true));
+    }
+
+    @Test
+    public void failedVpnNetworkScanMustNotBeTreatedAsNoExistingVpn() {
+        assertEquals(GuardianVpnAvailability.State.UNKNOWN,
+                GuardianVpnAvailability.fromScanResult(false, false));
     }
 
     @Test

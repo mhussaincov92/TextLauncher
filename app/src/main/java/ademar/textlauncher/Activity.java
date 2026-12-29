@@ -184,8 +184,11 @@ public final class Activity extends android.app.Activity implements
             return;
         }
         if (resultCode == RESULT_OK) {
-            if (hasActiveVpnTransport()) {
+            GuardianVpnAvailability.State vpnState = getVpnAvailability();
+            if (vpnState == GuardianVpnAvailability.State.ACTIVE) {
                 showExistingVpnWarning();
+            } else if (vpnState == GuardianVpnAvailability.State.UNKNOWN) {
+                showVpnStateUnknownWarning();
             } else {
                 GuardianNetworkFilterService.requestStart(this);
             }
@@ -809,13 +812,15 @@ public final class Activity extends android.app.Activity implements
             networkFilterButton.setText(R.string.network_filter_start);
             networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
             networkFilterButton.setEnabled(true);
-        } else if (hasActiveVpnTransport()) {
-            networkFilterStatus.setText(R.string.network_filter_status_other_vpn);
-            networkFilterButton.setText(R.string.network_filter_start);
-            networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
-            networkFilterButton.setEnabled(true);
         } else {
-            networkFilterStatus.setText(R.string.network_filter_status_off);
+            GuardianVpnAvailability.State vpnState = getVpnAvailability();
+            if (vpnState == GuardianVpnAvailability.State.ACTIVE) {
+                networkFilterStatus.setText(R.string.network_filter_status_other_vpn);
+            } else if (vpnState == GuardianVpnAvailability.State.UNKNOWN) {
+                networkFilterStatus.setText(R.string.network_filter_status_vpn_unknown);
+            } else {
+                networkFilterStatus.setText(R.string.network_filter_status_off);
+            }
             networkFilterButton.setText(R.string.network_filter_start);
             networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
             networkFilterButton.setEnabled(true);
@@ -848,8 +853,13 @@ public final class Activity extends android.app.Activity implements
     }
 
     private void requestNetworkFilterConsent() {
-        if (hasActiveVpnTransport()) {
+        GuardianVpnAvailability.State vpnState = getVpnAvailability();
+        if (vpnState == GuardianVpnAvailability.State.ACTIVE) {
             showExistingVpnWarning();
+            return;
+        }
+        if (vpnState == GuardianVpnAvailability.State.UNKNOWN) {
+            showVpnStateUnknownWarning();
             return;
         }
         try {
@@ -857,37 +867,66 @@ public final class Activity extends android.app.Activity implements
             if (consent != null) {
                 startActivityForResult(consent, NETWORK_FILTER_PERMISSION_REQUEST);
             } else {
-                GuardianNetworkFilterService.requestStart(this);
+                // The user may have approved another VPN since the last check.
+                vpnState = getVpnAvailability();
+                if (vpnState == GuardianVpnAvailability.State.ACTIVE) {
+                    showExistingVpnWarning();
+                } else if (vpnState == GuardianVpnAvailability.State.UNKNOWN) {
+                    showVpnStateUnknownWarning();
+                } else {
+                    GuardianNetworkFilterService.requestStart(this);
+                }
             }
         } catch (RuntimeException exception) {
             Toast.makeText(this, R.string.network_filter_start_failed, Toast.LENGTH_LONG).show();
         }
     }
 
-    private boolean hasActiveVpnTransport() {
+    private GuardianVpnAvailability.State getVpnAvailability() {
+        if (checkSelfPermission(android.Manifest.permission.ACCESS_NETWORK_STATE)
+                != PackageManager.PERMISSION_GRANTED) {
+            return GuardianVpnAvailability.State.UNKNOWN;
+        }
         ConnectivityManager manager =
                 (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
         if (manager == null) {
-            return false;
+            return GuardianVpnAvailability.State.UNKNOWN;
         }
         try {
             for (Network network : manager.getAllNetworks()) {
                 NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
                 if (capabilities != null
                         && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
-                    return true;
+                    return GuardianVpnAvailability.fromScanResult(true, true);
                 }
             }
-        } catch (RuntimeException ignored) {
-            // A vendor networking stack may not expose the full network list.
+            return GuardianVpnAvailability.fromScanResult(true, false);
+        } catch (RuntimeException exception) {
+            // Never treat a failed VPN scan as proof that no other VPN is active.
+            return GuardianVpnAvailability.fromScanResult(false, false);
         }
-        return false;
     }
 
     private void showExistingVpnWarning() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.network_filter_other_vpn_title)
                 .setMessage(R.string.network_filter_other_vpn_message)
+                .setPositiveButton(R.string.network_filter_open_vpn_settings, (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+                    } catch (RuntimeException exception) {
+                        Toast.makeText(this, R.string.open_system_settings_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.network_filter_cancel, null)
+                .show();
+    }
+
+    private void showVpnStateUnknownWarning() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.network_filter_vpn_state_unknown_title)
+                .setMessage(R.string.network_filter_vpn_state_unknown_message)
                 .setPositiveButton(R.string.network_filter_open_vpn_settings, (dialog, which) -> {
                     try {
                         startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
