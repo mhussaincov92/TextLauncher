@@ -40,6 +40,7 @@ public final class FirstRunSetupActivity extends Activity {
     private GuardianPreferences preferences;
     private GuardianUsageStatsReader usageStats;
     private boolean refreshWhenResumed;
+    private boolean roleRedirected;
     private EditText pinField, pinConfirmField, websitesField, minutesField;
     private CheckBox dailyLimitCheck;
     private Button usageSettingsButton;
@@ -57,6 +58,11 @@ public final class FirstRunSetupActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         preferences = new GuardianPreferences(this);
+        // The setup wizard belongs only to the Child installation. Resolve the
+        // role before creating a Usage Access reader or touching wizard state.
+        if (!ensureChildRole()) {
+            return;
+        }
         usageStats = new GuardianUsageStatsReader(this);
         refreshStage();
         render();
@@ -65,11 +71,30 @@ public final class FirstRunSetupActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (preferences != null && refreshWhenResumed) {
+        // Recheck after returning from Android Settings; a stale wizard must
+        // never continue if the installation role is no longer Child.
+        if (preferences == null || !ensureChildRole()) {
+            return;
+        }
+        if (refreshWhenResumed) {
             refreshWhenResumed = false;
             refreshStage();
             render();
         }
+    }
+
+    private boolean ensureChildRole() {
+        if (roleRedirected) {
+            return false;
+        }
+        GuardianInstallRole.Role role = preferences.getInstallRole(
+                GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(this));
+        if (role != GuardianInstallRole.Role.CHILD) {
+            roleRedirected = true;
+            GuardianInstallRoleNavigation.launchForRole(this, role);
+            return false;
+        }
+        return true;
     }
 
     private void refreshStage() {

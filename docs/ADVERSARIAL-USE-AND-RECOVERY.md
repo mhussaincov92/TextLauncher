@@ -105,3 +105,11 @@ Do not add always-on VPN, default routes, DNS interception, VPN lockdown, Safe B
 - [ ] Send the VPN STOP intent in Parent mode; it must clear stale service state. Stop must remain available regardless of installation role.
 - [ ] Explicitly launch Learning Sites in Parent mode and while unselected; it must route to Parent Key / the role chooser before creating Usage Access or WebView helpers.
 - [ ] Return from Android VPN-consent and notification-permission callbacks only when Child mode is initialised and the Child role is still selected. A late callback must not start Child-only work after a role redirect or storage change.
+
+
+## First-run wizard installation-role checks
+
+- [ ] Explicitly launch First Run Setup while Parent is selected. It must route to Parent Key before creating a Usage Access reader or changing setup-preparation state.
+- [ ] Explicitly launch First Run Setup while no role is selected. It must route to the accessible role chooser and leave setup state untouched.
+- [ ] Return to an already-open wizard after Android Settings while the stored role has changed to Parent or become unselected. The wizard must redirect before refreshing or rendering another Child setup step.
+- [ ] Recreate a normal Child wizard and verify the current step and draft remain intact. The test fixture must explicitly choose Child rather than relying on an implicit default.

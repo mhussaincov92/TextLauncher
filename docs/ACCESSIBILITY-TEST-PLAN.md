@@ -121,3 +121,11 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Learning Sites resolves the installation role before creating its Usage Access reader, WebView or service-worker policy. Direct Parent or unselected entry routes to Parent Key or the role chooser.
 - Android activity-result and runtime-permission callbacks are ignored until Child mode is initialised and the selected role is revalidated.
 - Emulator tests verify these component boundaries; manual TalkBack/SandFly navigation and physical Android 9 / Android 16 behaviour remain required release checks.
+
+
+## First-run wizard role isolation
+
+- First Run Setup is a Child-only screen. It resolves the installation role before creating the Usage Access reader or reading and writing setup preparation state.
+- Returning from Android Accessibility or Usage Access Settings rechecks the role before the wizard refreshes or renders another step.
+- Direct Parent entry routes to Parent Key; direct unselected entry routes to the role chooser. Both routes avoid creating Child setup state.
+- Normal Child setup remains scrollable, preserves its step and drafts through recreation, and remains covered by keyboard, TalkBack/SandFly and enlarged-text checks.

@@ -139,3 +139,7 @@ The same Android APK is the product decision: one download, one package identity
 - Next: integrate the parent's non-exportable Keystore key and per-approval authentication; design and test supervised pairing/replacement and a physically separate lost-phone recovery credential; then add the durable child-side replay store. Only after those pieces pass should QR scanning and the first two recovery actions be connected.
 
 No Device Owner activation until the complete independent recovery path and normal-use rollback have been demonstrated on actual hardware.
+
+### First-run setup role isolation — next prepared batch
+
+The next small foundation change applies the same direct-entry protection to First Run Setup: resolve Child / Parent / Unselected before creating the Usage Access reader or reading/writing wizard preparation state, then recheck the role when returning from Android Settings. Regression coverage will exercise direct Parent and unselected launches, late lifecycle returns, and Child wizard recreation. This remains a safety boundary, not a new wizard feature.

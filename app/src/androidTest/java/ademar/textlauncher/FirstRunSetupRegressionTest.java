@@ -14,6 +14,7 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator;
 import java.util.List;
 
+import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -21,6 +22,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.guardian.FirstRunSetupActivity;
 import ademar.textlauncher.guardian.GuardianBootReceiver;
+import ademar.textlauncher.guardian.GuardianInstallRole;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianUsageStatsReader;
 
@@ -165,6 +167,8 @@ public final class FirstRunSetupRegressionTest {
     }
 
     private GuardianPreferences prepareAtStep(int step, boolean configurePin) {
+        assertTrue("Wizard test fixtures must explicitly select the Child role",
+                preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
         if (configurePin) {
             preferences.setParentPin(TEST_PIN);
         }
@@ -174,6 +178,74 @@ public final class FirstRunSetupRegressionTest {
                 preferences.activateSetupAfterBoot(42));
         preferences.setSetupStep(step);
         return preferences;
+    }
+
+    private void launchWizardDirectly() {
+        Intent launch = new Intent(context, FirstRunSetupActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(launch);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
+    @Test
+    public void directWizardLaunchInParentRoleRoutesToParentKeyBeforeSetupStateChanges() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+
+        launchWizardDirectly();
+
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+        assertEquals(GuardianInstallRole.Role.PARENT, preferences.getInstallRole(false));
+        assertFalse("Parent must not prepare the Child setup wizard", preferences.isSetupPrepared());
+        assertFalse("Parent must not activate the Child setup wizard", preferences.isSetupActive());
+        assertEquals("Only the Parent role marker may exist after this redirect", 1,
+                context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().size());
+    }
+
+    @Test
+    public void directWizardLaunchOnUnselectedInstallRoutesToRoleChooserWithoutSetupState() {
+        launchWizardDirectly();
+
+        onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+        assertEquals(GuardianInstallRole.Role.UNSELECTED, preferences.getInstallRole(false));
+        assertTrue("Direct unselected entry must not create any setup preferences",
+                context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().isEmpty());
+    }
+
+    @Test
+    public void wizardRechecksParentRoleWhenReturningFromSystemSettings() {
+        prepareAtStep(0, false);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_welcome_title)).check(matches(isDisplayed()));
+            scenario.moveToState(Lifecycle.State.STARTED);
+            context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                    .edit().clear().commit();
+            preferences = new GuardianPreferences(context);
+            assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+            assertFalse(preferences.isSetupPrepared());
+        }
+    }
+
+    @Test
+    public void wizardRechecksUnselectedRoleWhenReturningFromSystemSettings() {
+        prepareAtStep(0, false);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_welcome_title)).check(matches(isDisplayed()));
+            scenario.moveToState(Lifecycle.State.STARTED);
+            context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                    .edit().clear().commit();
+            preferences = new GuardianPreferences(context);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+            assertEquals(GuardianInstallRole.Role.UNSELECTED, preferences.getInstallRole(false));
+        }
     }
 
     @Test
@@ -586,6 +658,8 @@ public final class FirstRunSetupRegressionTest {
             onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
             onView(withHint(R.string.setup_websites_hint))
                     .check(matches(withText("school.example.org")));
+            assertEquals("Recreated wizard must remain Child", GuardianInstallRole.Role.CHILD,
+                    preferences.getInstallRole(false));
         }
 
         assertEquals(STEP_WEBSITES, preferences.getSetupStep());
