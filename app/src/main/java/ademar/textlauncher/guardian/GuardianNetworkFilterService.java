@@ -2,10 +2,12 @@ package ademar.textlauncher.guardian;
 
 import ademar.textlauncher.R;
 
+import android.app.ActivityManager;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -18,6 +20,7 @@ import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 
 import java.io.IOException;
+import java.util.List;
 
 /**
  * Empty, no-route VPN lifecycle prototype.
@@ -28,11 +31,11 @@ import java.io.IOException;
  * installs no routes, DNS servers or packet worker and does not inspect packets.
  */
 public final class GuardianNetworkFilterService extends VpnService {
-    public static final String STATE_OFF = "off";
-    public static final String STATE_STARTING = "starting";
-    public static final String STATE_ACTIVE = "active";
-    public static final String STATE_STOPPING = "stopping";
-    public static final String STATE_ERROR = "error";
+    public static final String STATE_OFF = GuardianNetworkFilterState.OFF;
+    public static final String STATE_STARTING = GuardianNetworkFilterState.STARTING;
+    public static final String STATE_ACTIVE = GuardianNetworkFilterState.ACTIVE;
+    public static final String STATE_STOPPING = GuardianNetworkFilterState.STOPPING;
+    public static final String STATE_ERROR = GuardianNetworkFilterState.ERROR;
 
     public static final String ACTION_STATUS_CHANGED =
             "com.localguardian.littleguardian.action.NETWORK_FILTER_STATUS_CHANGED";
@@ -43,6 +46,7 @@ public final class GuardianNetworkFilterService extends VpnService {
 
     private static final String STATE_PREFERENCES = "little_guardian_network_filter_state";
     private static final String KEY_STATE = "state";
+    private static final String KEY_STATE_CHANGED_AT = "state_changed_at";
     private static final String CHANNEL_ID = "little_guardian_network_test";
     private static final int NOTIFICATION_ID = 5108;
     private static final int NOTIFICATION_STOP_REQUEST = 5109;
@@ -51,6 +55,59 @@ public final class GuardianNetworkFilterService extends VpnService {
 
     public static String getState(Context context) {
         return statePreferences(context).getString(KEY_STATE, STATE_OFF);
+    }
+
+    /**
+     * Corrects stale UI state after Android has removed this service process.
+     * This method only reads service status and saved preferences; it never
+     * starts a VPN or changes device routing.
+     */
+    @SuppressWarnings("deprecation")
+    public static String reconcileSavedState(Context context) {
+        String state = getState(context);
+        if (STATE_OFF.equals(state) || STATE_ERROR.equals(state)) {
+            return state;
+        }
+
+        ActivityManager manager =
+                (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager == null) {
+            return state;
+        }
+
+        final boolean serviceRunning;
+        try {
+            List<ActivityManager.RunningServiceInfo> runningServices =
+                    manager.getRunningServices(Integer.MAX_VALUE);
+            if (runningServices == null) {
+                return state;
+            }
+            ComponentName expected = new ComponentName(
+                    context, GuardianNetworkFilterService.class);
+            boolean found = false;
+            for (ActivityManager.RunningServiceInfo runningService : runningServices) {
+                if (expected.equals(runningService.service)) {
+                    found = true;
+                    break;
+                }
+            }
+            serviceRunning = found;
+        } catch (RuntimeException exception) {
+            // If Android cannot provide the service list, preserve the current
+            // status rather than falsely announcing that the VPN has stopped.
+            return state;
+        }
+
+        long changedAt = statePreferences(context).getLong(KEY_STATE_CHANGED_AT, 0L);
+        long ageMillis = changedAt <= 0L
+                ? Long.MAX_VALUE
+                : Math.max(0L, System.currentTimeMillis() - changedAt);
+        String reconciled = GuardianNetworkFilterState.reconcile(
+                state, serviceRunning, ageMillis);
+        if (!state.equals(reconciled)) {
+            setState(context, reconciled);
+        }
+        return reconciled;
     }
 
     /**
@@ -94,7 +151,10 @@ public final class GuardianNetworkFilterService extends VpnService {
     }
 
     private static void setState(Context context, String state) {
-        statePreferences(context).edit().putString(KEY_STATE, state).commit();
+        statePreferences(context).edit()
+                .putString(KEY_STATE, state)
+                .putLong(KEY_STATE_CHANGED_AT, System.currentTimeMillis())
+                .commit();
         Intent changed = new Intent(ACTION_STATUS_CHANGED);
         changed.setPackage(context.getPackageName());
         context.sendBroadcast(changed);

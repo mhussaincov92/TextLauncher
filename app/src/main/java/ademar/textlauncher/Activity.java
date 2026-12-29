@@ -923,7 +923,7 @@ public final class Activity extends android.app.Activity implements
         if (networkFilterStatus == null || networkFilterButton == null) {
             return;
         }
-        String state = GuardianNetworkFilterService.getState(this);
+        String state = GuardianNetworkFilterService.reconcileSavedState(this);
         if (GuardianNetworkFilterService.STATE_ACTIVE.equals(state)) {
             networkFilterStatus.setText(R.string.network_filter_status_active);
             networkFilterButton.setText(R.string.network_filter_stop);

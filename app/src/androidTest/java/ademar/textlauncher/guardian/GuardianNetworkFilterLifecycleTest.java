@@ -193,6 +193,42 @@ public final class GuardianNetworkFilterLifecycleTest {
         }
     }
 
+    @Test
+    public void staleActiveVpnStateIsClearedWhenTheServiceIsNotRunning() {
+        context.stopService(new Intent(context, GuardianNetworkFilterService.class));
+        context.getSharedPreferences(
+                "little_guardian_network_filter_state", Context.MODE_PRIVATE)
+                .edit()
+                .putString("state", GuardianNetworkFilterService.STATE_ACTIVE)
+                .putLong("state_changed_at", System.currentTimeMillis())
+                .commit();
+
+        assertEquals(GuardianNetworkFilterService.STATE_OFF,
+                GuardianNetworkFilterService.reconcileSavedState(context));
+    }
+
+    @Test
+    public void parentControlsDoNotAnnounceADeadVpnAsActive() {
+        context.stopService(new Intent(context, GuardianNetworkFilterService.class));
+        context.getSharedPreferences(
+                "little_guardian_network_filter_state", Context.MODE_PRIVATE)
+                .edit()
+                .putString("state", GuardianNetworkFilterService.STATE_ACTIVE)
+                .putLong("state_changed_at", System.currentTimeMillis())
+                .commit();
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+
+            onView(withText(R.string.network_filter_status_off))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+        }
+    }
+
     private void waitForState(String expected, long timeoutMillis) {
         long deadline = SystemClock.elapsedRealtime() + timeoutMillis;
         while (SystemClock.elapsedRealtime() < deadline) {
