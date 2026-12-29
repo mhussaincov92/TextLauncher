@@ -121,8 +121,9 @@ public final class GuardianNetworkFilterLifecycleTest {
         // A different Context object or package label does not prove that the
         // calling process has a different Android UID. Query a separately
         // installed APK and verify the UID returned by its own process.
-        Context instrumentationContext =
-                InstrumentationRegistry.getInstrumentation().getContext();
+        // Bind with the target application context. The debug APK manifest grants
+        // this package visibility only to debug builds; production/release builds
+        // do not need to know about the test helper.
         Intent probeIntent = new Intent().setComponent(new ComponentName(
                 VPN_PROBE_PACKAGE, VPN_PROBE_PACKAGE + ".NetworkProbeService"));
 
@@ -162,7 +163,7 @@ public final class GuardianNetworkFilterLifecycleTest {
             }
         };
 
-        boolean bound = instrumentationContext.bindService(
+        boolean bound = context.bindService(
                 probeIntent, connection, Context.BIND_AUTO_CREATE);
         assertTrue("The separate VPN probe APK must be installed and its service bindable", bound);
         try {
@@ -188,7 +189,7 @@ public final class GuardianNetworkFilterLifecycleTest {
             assertFalse("The non-allow-listed probe must bypass Little Guardian's VPN",
                     probe.getBoolean("has_vpn_transport"));
         } finally {
-            instrumentationContext.unbindService(connection);
+            context.unbindService(connection);
         }
     }
 
