@@ -1,13 +1,14 @@
 package ademar.textlauncher;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.EditText;
-import android.view.View;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult;
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator;
@@ -132,6 +133,35 @@ public final class FirstRunSetupRegressionTest {
             }
             assertTrue("Accessibility errors in wizard hierarchy:" + errors, errors.length() == 0);
         });
+    }
+
+    private EditText findEditTextByHint(View root, CharSequence expectedHint) {
+        if (root instanceof EditText) {
+            EditText field = (EditText) root;
+            CharSequence actualHint = field.getHint();
+            if (actualHint != null && expectedHint.toString().contentEquals(actualHint)) {
+                return field;
+            }
+        }
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int index = 0; index < group.getChildCount(); index++) {
+                EditText found = findEditTextByHint(group.getChildAt(index), expectedHint);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private void setInputText(Activity activity, int hintResource, String value) {
+        EditText field = findEditTextByHint(
+                activity.getWindow().getDecorView(), activity.getString(hintResource));
+        assertTrue("Expected an input field with hint " + activity.getString(hintResource),
+                field != null);
+        field.setText(value);
+        field.setSelection(field.length());
     }
 
     private GuardianPreferences prepareAtStep(int step, boolean configurePin) {
@@ -402,8 +432,9 @@ public final class FirstRunSetupRegressionTest {
         try (ActivityScenario<FirstRunSetupActivity> scenario =
                      ActivityScenario.launch(FirstRunSetupActivity.class)) {
             assertAccessibilityErrorsAbsent(scenario);
-            onView(withHint(R.string.setup_daily_minutes_hint))
-                    .perform(replaceText("1441"), closeSoftKeyboard());
+            scenario.onActivity(activity ->
+                    setInputText(activity, R.string.setup_daily_minutes_hint, "1441"));
+            assertAccessibilityErrorsAbsent(scenario);
             onView(withText(R.string.setup_next)).perform(click());
             onView(withHint(R.string.setup_daily_minutes_hint))
                     .check(matches(withErrorText(context.getString(R.string.daily_limit_range))));
@@ -497,8 +528,9 @@ public final class FirstRunSetupRegressionTest {
             onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
             onView(withText(R.string.setup_next)).check(matches(isDisplayed()));
             assertAccessibilityErrorsAbsent(scenario);
-            onView(withHint(R.string.setup_websites_hint))
-                    .perform(replaceText("school.example.org"), closeSoftKeyboard());
+            scenario.onActivity(activity ->
+                    setInputText(activity, R.string.setup_websites_hint, "school.example.org"));
+            assertAccessibilityErrorsAbsent(scenario);
             onView(withText(R.string.setup_next)).perform(click());
             onView(withText(R.string.setup_time_title)).check(matches(isDisplayed()));
             scenario.onActivity(activity ->
