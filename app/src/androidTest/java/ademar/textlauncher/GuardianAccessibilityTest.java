@@ -274,7 +274,6 @@ public final class GuardianAccessibilityTest {
         try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
                      ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
             onView(withText(R.string.setup_cancel_setup))
-                    .perform(scrollTo())
                     .check(matches(allOf(isDisplayed(), isClickable(), isFocusable())))
                     .perform(click());
             onView(withText(R.string.setup_cancel_title)).check(matches(isDisplayed()));

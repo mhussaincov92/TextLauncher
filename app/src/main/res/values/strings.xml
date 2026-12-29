@@ -92,7 +92,8 @@
     <string name="daily_time_used">The daily allowance has been used. Ask your parent for more time.</string>
     <string name="device_owner_active">Device Owner is active. Child mode is paused while you are in parent controls.</string>
     <string name="device_owner_not_active">Device Owner is not active. The child screen is a preview only; full lockdown needs safe Device Owner provisioning and recovery testing.</string>
-    <string name="policy_recovery_required">Some tablet restrictions could not be removed. Do not assume the tablet is back to normal. Keep Little Guardian open and choose Retry safe recovery.</string>
+    <string name="policy_recovery_required_title">Device recovery needs a parent</string>
+    <string name="policy_recovery_required">Android could not remove every Little Guardian restriction automatically. Enter the parent PIN to open recovery controls. Do not assume normal use has been restored until recovery succeeds.</string>
     <string name="retry_policy_recovery">Retry safe recovery</string>
     <string name="policy_recovery_succeeded">Android reports that the Little Guardian restrictions have been removed.</string>
     <string name="policy_recovery_failed">Android still reports that some restrictions could not be removed. Do not assume the tablet is back to normal.</string>

@@ -110,12 +110,12 @@ public final class Activity extends android.app.Activity implements
         usageStatsReader = new GuardianUsageStatsReader(this);
 
         // Roll back an interrupted Device Owner transition before exposing
-        // either the child screen or first-run setup.
-        if (guardianPreferences.isPolicyTransitionPending()) {
-            recoverInterruptedPolicyTransition();
-        }
+        // either the child screen or first-run setup. If rollback fails, hold
+        // the launcher behind a mandatory parent PIN gate.
+        boolean interruptedRecoveryFailed = guardianPreferences.isPolicyTransitionPending()
+                && !recoverInterruptedPolicyTransition();
 
-        if (guardianPreferences.isFirstRunSetupPending()) {
+        if (guardianPreferences.isFirstRunSetupPending() && !interruptedRecoveryFailed) {
             startActivity(new Intent(this, ademar.textlauncher.guardian.FirstRunSetupActivity.class));
             finish();
             return;
@@ -156,7 +156,13 @@ public final class Activity extends android.app.Activity implements
             registerReceiver(networkFilterStateReceiver, networkFilterIntent);
         }
 
-        if (!guardianPreferences.isParentPinConfigured()
+        if (interruptedRecoveryFailed) {
+            if (guardianPreferences.isParentPinConfigured()) {
+                showParentPinDialog(true);
+            } else {
+                showInitialPinSetup();
+            }
+        } else if (!guardianPreferences.isParentPinConfigured()
                 && !guardianPreferences.isSetupDismissed()) {
             showInitialPinSetup();
         }
@@ -481,18 +487,36 @@ public final class Activity extends android.app.Activity implements
     }
 
     private void showParentPinDialog() {
+        showParentPinDialog(false);
+    }
+
+    /**
+     * A failed automatic kiosk rollback must not expose the child screen.
+     * In that case the parent gate is deliberately non-cancelable until the
+     * parent authenticates and can retry the platform cleanup.
+     */
+    private void showParentPinDialog(boolean recoveryRequired) {
         if (!guardianPreferences.isParentPinConfigured()) {
             showInitialPinSetup();
             return;
         }
         EditText pin = pinField();
         pin.setHint(R.string.parent_pin);
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.parent_controls)
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(recoveryRequired
+                        ? R.string.policy_recovery_required_title
+                        : R.string.parent_controls)
+                .setMessage(recoveryRequired ? R.string.policy_recovery_required : 0)
                 .setView(padded(pin))
-                .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.unlock, null)
-                .create();
+                .setPositiveButton(R.string.unlock, null);
+        if (!recoveryRequired) {
+            builder.setNegativeButton(android.R.string.cancel, null);
+        }
+        AlertDialog dialog = builder.create();
+        if (recoveryRequired) {
+            dialog.setCancelable(false);
+            dialog.setCanceledOnTouchOutside(false);
+        }
         dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
             if (guardianPreferences.getPinLockoutRemainingMillis() > 0L) {
                 Toast.makeText(this, R.string.pin_temporarily_locked, Toast.LENGTH_LONG).show();
@@ -790,10 +814,12 @@ public final class Activity extends android.app.Activity implements
         return journalSaved && policiesCleared && saved;
     }
 
-    private void recoverInterruptedPolicyTransition() {
-        if (!restoreNormalChildModePolicies()) {
+    private boolean recoverInterruptedPolicyTransition() {
+        boolean recovered = restoreNormalChildModePolicies();
+        if (!recovered) {
             Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
         }
+        return recovered;
     }
 
     private void stopGuardianNetworkFilterForRecovery() {
