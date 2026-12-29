@@ -102,3 +102,13 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - A 29 December 2026 run of 37 tests recorded 17 `RootViewWithoutFocusException` failures. The failing roots reported `has-window-focus=false`; compilation, JVM tests and APK assembly had already succeeded. This was a common UI-test focus failure, not 17 distinct assertion failures.
 - Run #71 subsequently passed all 45 instrumentation tests at normal and 1.3 font scales, including the independent-UID VPN bypass check. Keep the uploaded reports as evidence; emulator success does not replace physical-device tests.
 - Run #72 passed the notification-status controls on Android 12. The Android 13+ runtime permission prompt still needs a modern-device test. The parent screen also checks for stale VPN state after service death, so a stopped tunnel is not announced as active. Retain test reports even when instrumentation fails.
+
+
+## Normal-use recovery controls
+
+- The PIN-authenticated parent screen puts **Restore normal phone use** near the top, before the longer settings list. The button opens a confirmation dialog with separately labelled Restore phone use and Cancel actions.
+- Confirming recovery stops the app's usage monitor, requests that the experimental VPN stop, attempts the individual Device Owner policy resets, and opens Android Home settings only if the rollback state is saved successfully.
+- A failed policy reset leaves the recovery warning and Retry safe recovery button visible; the UI must not report that normal use has been restored.
+- Test with TalkBack and SandFly: reach the button by linear navigation and keyboard Tab, read the full dialog explanation, activate Cancel, then repeat and activate Restore. Check that the Home settings screen is announced after a successful rollback.
+- First-run preparation, restart guidance, and the welcome page have a Cancel setup and choose another Home app action. Its confirmation explains that drafts and pending boot state are cleared while a configured parent PIN is preserved. Test the positive and negative dialog actions with TalkBack and keyboard navigation.
+- Preference regression tests cover write-ahead activation, interrupted rollback, failed recovery state, and setup dismissal. These tests verify the persistent state model; they do not simulate a real process kill between every DevicePolicyManager call. Physical or host-driven tests must cover those crash points.

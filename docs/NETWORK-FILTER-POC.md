@@ -100,3 +100,12 @@ Automated coverage checks the service manifest, accessible explanation, empty ro
 
 RethinkDNS documents an Android firewall approach that captures TCP/UDP connections and asks ConnectivityService for the owning UID on Android 10+, with a separate legacy strategy on older Android versions. Its network forwarding is based on a TUN-to-socket stack. This is useful prior art, not a dependency or a reason to copy its DNS, analytics or remote-resolver behaviour:
 https://github.com/theorchidproject/rethink-dns
+
+
+## Safety and recovery acceptance
+
+- The only VPN mode currently implemented is Stage 0: manual, not always-on, one allowed application (Little Guardian), no destination routes, no DNS servers, and no packet reader/writer.
+- Other installed apps must retain the normal Android network while Stage 0 is active, after notification Stop, after service loss, after Android Settings revoke, and after reboot. Use the separate-UID VPN probe rather than relying on a second Context in the instrumentation package.
+- The parent **Restore normal phone use** action requests that the VPN stop as part of its wider rollback. A VPN-stop failure is not a device-wide connectivity failure because Stage 0 never routes other apps or configures DNS.
+- Never enable a default route, DNS interception, always-on mode, VPN lockdown, or a fail-closed global policy until recovery is independently demonstrated on Android 9, Android 12, and Android 16.
+- A force-stop issued from the current in-process instrumentation runner terminates the runner itself. Use a host-driven test or physical-device procedure for whole-app force-stop; do not count that test as passed merely because the in-app stale-state reconciler has unit coverage.
