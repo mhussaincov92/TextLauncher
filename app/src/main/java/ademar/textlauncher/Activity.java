@@ -60,6 +60,8 @@ import ademar.textlauncher.guardian.GuardianUsageMonitorService;
 import ademar.textlauncher.guardian.LearningSitesActivity;
 import ademar.textlauncher.guardian.GuardianNetworkFilterService;
 import ademar.textlauncher.guardian.GuardianVpnAvailability;
+import ademar.textlauncher.guardian.GuardianInstallRole;
+import ademar.textlauncher.guardian.GuardianInstallRoleNavigation;
 
 import static android.content.Intent.ACTION_MAIN;
 import static android.content.Intent.ACTION_PACKAGE_ADDED;
