@@ -24,9 +24,9 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 ## Next feature batches
 
 1. **Browser and internet boundaries**
-   - WebView navigation and direct resource-request checks enforce the parent-selected HTTPS host list, including subresource requests and POST navigations. External images, scripts and frames must use approved hosts too.
+   - WebView navigation, direct resource requests and ServiceWorkerClient requests enforce the parent-selected HTTPS host list, including subresources, worker fetches and POST navigations. Service-worker file/content access is disabled. External images, scripts and frames must use approved hosts too.
    - Remaining browser work includes school-day/weekend access schedules and daylight-saving/time-zone-change tests.
-   - WebView's interception API reports the initial URL of a redirecting resource, not every subsequent redirect. This is a browser-layer control, not a complete network firewall; keep that limitation visible and validate it with redirect tests.
+   - WebView's interception APIs report the initial URL of a redirecting resource, not every subsequent redirect. This is a browser-layer control, not a complete network firewall; keep that limitation visible and validate it with redirect tests.
    - Keep browser-only policy clearly separate from device-wide network filtering.
 
 2. **Whole-device and per-app internet controls — current development area**

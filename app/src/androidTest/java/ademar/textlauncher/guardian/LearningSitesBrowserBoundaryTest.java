@@ -9,6 +9,8 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.ServiceWorkerWebSettings;
 import android.webkit.WebResourceResponse;
 
 import androidx.test.core.app.ActivityScenario;
@@ -150,6 +152,10 @@ public final class LearningSitesBrowserBoundaryTest {
                         request("https://school.example.org/assets/lesson.js", false, false)));
                 assertNull(client.shouldInterceptRequest(view,
                         request("data:image/png;base64,AAAA", false, false)));
+                WebResourceResponse topLevelData = client.shouldInterceptRequest(view,
+                        request("data:text/html,<h1>not a site</h1>", true, false));
+                assertNotNull(topLevelData);
+                assertEquals(403, topLevelData.getStatusCode());
 
                 WebResourceResponse tracker = client.shouldInterceptRequest(view,
                         request("https://tracker.test/pixel", false, false));
@@ -216,9 +222,32 @@ public final class LearningSitesBrowserBoundaryTest {
                 assertTrue(settings.getMixedContentMode() == WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 assertFalse(android.webkit.CookieManager.getInstance()
                         .acceptThirdPartyCookies(view));
+
+                ServiceWorkerWebSettings workerSettings =
+                        ServiceWorkerController.getInstance().getServiceWorkerWebSettings();
+                assertFalse(workerSettings.getAllowFileAccess());
+                assertFalse(workerSettings.getAllowContentAccess());
                 view.destroy();
             });
         }
+    }
+
+    @Test
+    public void serviceWorkerResourcesUseTheSameApprovedHostAndTimeWindowPolicy() {
+        WebResourceResponse allowed = GuardianWebResourcePolicy.intercept(
+                "https://school.example.org/offline/lesson.json", false, preferences);
+        assertNull(allowed);
+
+        WebResourceResponse blocked = GuardianWebResourcePolicy.intercept(
+                "https://tracker.test/offline/pixel", false, preferences);
+        assertNotNull(blocked);
+        assertEquals(403, blocked.getStatusCode());
+
+        closeAccessWindowNow();
+        WebResourceResponse blockedByHours = GuardianWebResourcePolicy.intercept(
+                "https://school.example.org/offline/lesson.json", false, preferences);
+        assertNotNull(blockedByHours);
+        assertEquals(403, blockedByHours.getStatusCode());
     }
 
     @Test

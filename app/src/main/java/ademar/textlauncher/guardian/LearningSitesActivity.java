@@ -13,6 +13,9 @@ import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.SslErrorHandler;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
+import android.webkit.ServiceWorkerWebSettings;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -24,11 +27,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /** Offline-configured list of parent-approved HTTPS learning sites. */
@@ -57,6 +58,7 @@ public final class LearningSitesActivity extends Activity {
         super.onCreate(savedInstanceState);
         preferences = new GuardianPreferences(this);
         usageStatsReader = new GuardianUsageStatsReader(this);
+        configureServiceWorkerProtection();
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.WHITE);
@@ -320,6 +322,26 @@ public final class LearningSitesActivity extends Activity {
         root.addView(back);
     }
 
+    private void configureServiceWorkerProtection() {
+        // Service workers can outlive their WebView. Keep this process-global
+        // callback bound only to application-scoped preferences, never this Activity.
+        android.content.Context appContext = getApplicationContext();
+        GuardianPreferences workerPreferences = new GuardianPreferences(appContext);
+        ServiceWorkerController controller = ServiceWorkerController.getInstance();
+        ServiceWorkerWebSettings workerSettings = controller.getServiceWorkerWebSettings();
+        workerSettings.setAllowFileAccess(false);
+        workerSettings.setAllowContentAccess(false);
+        controller.setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest request) {
+                return GuardianWebResourcePolicy.intercept(
+                        request.getUrl().toString(),
+                        request.isForMainFrame(),
+                        workerPreferences);
+            }
+        });
+    }
+
     WebView createWebView() {
         WebView view = new WebView(this);
         view.setContentDescription(getString(R.string.learning_site_page));
@@ -374,22 +396,10 @@ public final class LearningSitesActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(
                     WebView webView, WebResourceRequest request) {
-                String destination = request.getUrl().toString();
-                if (isLocalWebResource(destination)
-                        || evaluateNavigation(destination)
-                        == GuardianWebsiteNavigationPolicy.Decision.ALLOW) {
-                    return null;
-                }
-
-                // This callback runs off the UI thread. Return an explicit
-                // empty 403 response; do not touch Views or show a Toast here.
-                return new WebResourceResponse(
-                        "text/plain",
-                        "UTF-8",
-                        403,
-                        "Forbidden",
-                        Collections.singletonMap("Cache-Control", "no-store"),
-                        new ByteArrayInputStream(new byte[0]));
+                // This callback runs off the UI thread. The shared policy only
+                // reads parent preferences and returns a response, never UI.
+                return GuardianWebResourcePolicy.intercept(
+                        request.getUrl().toString(), request.isForMainFrame(), preferences);
             }
 
             @Override
@@ -424,16 +434,6 @@ public final class LearningSitesActivity extends Activity {
     DownloadListener createDownloadListener() {
         return (url, userAgent, contentDisposition, mimeType, contentLength) ->
                 Toast.makeText(this, R.string.downloads_disabled, Toast.LENGTH_SHORT).show();
-    }
-
-    private boolean isLocalWebResource(String destination) {
-        if (destination == null) {
-            return false;
-        }
-        String normalized = destination.trim().toLowerCase(Locale.ROOT);
-        // These are local document data, not network requests to another host.
-        // WebView does not call shouldInterceptRequest for blob: or javascript: URLs.
-        return "about:blank".equals(normalized) || normalized.startsWith("data:");
     }
 
     private GuardianWebsiteNavigationPolicy.Decision evaluateNavigation(String destination) {

@@ -73,8 +73,10 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 
 ## Browser and internet boundary regression tests
 
-- Both WebView navigation callback overloads and the resource-interception callback use the same decision function for access hours and approved hosts.
-- Direct unapproved HTTPS resource requests, insecure HTTP resources and POST navigations to unapproved hosts are returned as blocked responses; approved-host resources and local data URLs remain available.
+- Both WebView navigation callback overloads, direct resource interception and the ServiceWorkerClient callback use the same decision function for access hours and approved hosts.
+- Service workers have file and content-provider access disabled; their network fetches are subject to the same HTTPS host and access-hours rules.
+- Direct unapproved HTTPS resource requests, insecure HTTP resources and POST navigations to unapproved hosts are returned as blocked responses; approved-host resources and local embedded data URLs remain available. Top-level data URLs are blocked.
+- Service-worker resource requests use an application-scoped policy object so the global WebView service-worker callback does not retain an Activity or access UI elements.
 - Android documents that WebView only reports the initial URL for redirected resource requests. The resource allow-list therefore narrows direct requests but is not claimed to be a complete redirect-proof network firewall.
 - Parent can select exact-host matching or approved-host-plus-subdomains matching; legacy installations retain the earlier subdomain behaviour by default.
 - Modern and legacy navigation, main-frame requests, nested frames and redirects are exercised with synthetic URLs.
