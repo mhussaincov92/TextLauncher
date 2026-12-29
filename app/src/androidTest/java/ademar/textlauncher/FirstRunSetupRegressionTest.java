@@ -7,6 +7,11 @@ import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.EditText;
+import android.view.View;
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityCheckResult.AccessibilityCheckResultType;
+import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult;
+import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator;
+import java.util.List;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
@@ -97,6 +102,36 @@ public final class FirstRunSetupRegressionTest {
                 description.appendText("EditText error text: ").appendValue(expectedError);
             }
         };
+    }
+
+    private void assertAccessibilityErrorsAbsent(ActivityScenario<? extends android.app.Activity> scenario) {
+        scenario.onActivity(activity -> {
+            AccessibilityValidator validator = new AccessibilityValidator();
+            validator.setRunChecksFromRootView(true);
+            validator.setThrowExceptionForErrors(false);
+            List<AccessibilityViewCheckResult> results =
+                    validator.checkAndReturnResults(activity.getWindow().getDecorView());
+
+            StringBuilder errors = new StringBuilder();
+            for (AccessibilityViewCheckResult result : results) {
+                if (result.getType() != AccessibilityCheckResultType.ERROR) {
+                    continue;
+                }
+                errors.append("\n- ").append(result.getMessage());
+                if (result.getSourceCheckClass() != null) {
+                    errors.append(" [").append(result.getSourceCheckClass().getSimpleName()).append("]");
+                }
+                View view = result.getView();
+                if (view != null) {
+                    errors.append(" view=").append(view.getClass().getSimpleName());
+                    errors.append(" id=").append(view.getId());
+                    errors.append(" height=").append(view.getHeight());
+                    errors.append(" width=").append(view.getWidth());
+                    errors.append(" contentDescription=").append(view.getContentDescription());
+                }
+            }
+            assertTrue("Accessibility errors in wizard hierarchy:" + errors, errors.length() == 0);
+        });
     }
 
     private GuardianPreferences prepareAtStep(int step, boolean configurePin) {
@@ -366,6 +401,7 @@ public final class FirstRunSetupRegressionTest {
 
         try (ActivityScenario<FirstRunSetupActivity> scenario =
                      ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            assertAccessibilityErrorsAbsent(scenario);
             onView(withHint(R.string.setup_daily_minutes_hint))
                     .perform(replaceText("1441"), closeSoftKeyboard());
             onView(withText(R.string.setup_next)).perform(click());
@@ -460,6 +496,7 @@ public final class FirstRunSetupRegressionTest {
             SystemClock.sleep(500L);
             onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
             onView(withText(R.string.setup_next)).check(matches(isDisplayed()));
+            assertAccessibilityErrorsAbsent(scenario);
             onView(withHint(R.string.setup_websites_hint))
                     .perform(replaceText("school.example.org"), closeSoftKeyboard());
             onView(withText(R.string.setup_next)).perform(click());
