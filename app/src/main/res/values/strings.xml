@@ -30,7 +30,7 @@
     <string name="edit_learning_sites">Edit learning websites</string>
     <string name="save_approved_apps">Save approved apps</string>
     <string name="website_hosts_hint">One host per line, for example: school.example.org</string>
-    <string name="website_hosts_help">Enter website host names only, not full URLs. Choose below whether each approved host also allows its subdomains. Only HTTPS pages can open.</string>
+    <string name="website_hosts_help">Enter website host names only, not full URLs. Choose below whether each approved host also allows its subdomains. Only HTTPS pages and resources from approved hosts can load. Images, scripts and frames from other hosts will be blocked.</string>
     <string name="website_host_matching">Website host matching</string>
     <string name="website_matching_exact">Exact approved hosts only</string>
     <string name="website_matching_subdomains">Approved hosts and their subdomains</string>

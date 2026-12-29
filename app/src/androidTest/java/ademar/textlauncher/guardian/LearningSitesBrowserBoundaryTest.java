@@ -9,6 +9,7 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.webkit.WebResourceResponse;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -25,7 +26,10 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -45,13 +49,18 @@ public final class LearningSitesBrowserBoundaryTest {
     }
 
     private WebResourceRequest request(String url, boolean mainFrame, boolean redirect) {
+        return request(url, mainFrame, redirect, "GET");
+    }
+
+    private WebResourceRequest request(
+            String url, boolean mainFrame, boolean redirect, String method) {
         return (WebResourceRequest) Proxy.newProxyInstance(
                 WebResourceRequest.class.getClassLoader(),
                 new Class<?>[]{WebResourceRequest.class},
                 new InvocationHandler() {
                     @Override
-                    public Object invoke(Object proxy, Method method, Object[] args) {
-                        switch (method.getName()) {
+                    public Object invoke(Object proxy, Method methodCall, Object[] args) {
+                        switch (methodCall.getName()) {
                             case "getUrl":
                                 return Uri.parse(url);
                             case "isForMainFrame":
@@ -61,7 +70,7 @@ public final class LearningSitesBrowserBoundaryTest {
                             case "hasGesture":
                                 return true;
                             case "getMethod":
-                                return "GET";
+                                return method;
                             case "getRequestHeaders":
                                 return Collections.<String, String>emptyMap();
                             case "toString":
@@ -130,6 +139,38 @@ public final class LearningSitesBrowserBoundaryTest {
     }
 
     @Test
+    public void resourceRequestsOnlyLoadFromApprovedHttpsHosts() {
+        try (ActivityScenario<LearningSitesActivity> scenario =
+                     ActivityScenario.launch(LearningSitesActivity.class)) {
+            scenario.onActivity(activity -> {
+                WebView view = new WebView(activity);
+                WebViewClient client = activity.createWebViewClient();
+
+                assertNull(client.shouldInterceptRequest(view,
+                        request("https://school.example.org/assets/lesson.js", false, false)));
+                assertNull(client.shouldInterceptRequest(view,
+                        request("data:image/png;base64,AAAA", false, false)));
+
+                WebResourceResponse tracker = client.shouldInterceptRequest(view,
+                        request("https://tracker.test/pixel", false, false));
+                assertNotNull(tracker);
+                assertEquals(403, tracker.getStatusCode());
+
+                WebResourceResponse postToUnapprovedHost = client.shouldInterceptRequest(view,
+                        request("https://tracker.test/collect", true, false, "POST"));
+                assertNotNull(postToUnapprovedHost);
+                assertEquals(403, postToUnapprovedHost.getStatusCode());
+
+                WebResourceResponse insecure = client.shouldInterceptRequest(view,
+                        request("http://school.example.org/insecure.js", false, false));
+                assertNotNull(insecure);
+                assertEquals(403, insecure.getStatusCode());
+                view.destroy();
+            });
+        }
+    }
+
+    @Test
     public void bothCallbacksEnforceClosedAccessHoursAndAllowInternalBlankPage() {
         closeAccessWindowNow();
         try (ActivityScenario<LearningSitesActivity> scenario =
@@ -144,6 +185,10 @@ public final class LearningSitesBrowserBoundaryTest {
                         request("https://school.example.org/modern", true, false)));
                 assertTrue(client.shouldOverrideUrlLoading(view,
                         request("https://class.school.example.org/frame", false, false)));
+                WebResourceResponse blockedResource = client.shouldInterceptRequest(view,
+                        request("https://school.example.org/assets/lesson.js", false, false));
+                assertNotNull(blockedResource);
+                assertEquals(403, blockedResource.getStatusCode());
 
                 assertFalse(client.shouldOverrideUrlLoading(view, "about:blank"));
                 assertFalse(client.shouldOverrideUrlLoading(view,

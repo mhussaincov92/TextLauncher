@@ -15,6 +15,7 @@ import android.webkit.DownloadListener;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -23,9 +24,11 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** Offline-configured list of parent-approved HTTPS learning sites. */
@@ -369,6 +372,27 @@ public final class LearningSitesActivity extends Activity {
     WebViewClient createWebViewClient() {
         return new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(
+                    WebView webView, WebResourceRequest request) {
+                String destination = request.getUrl().toString();
+                if (isLocalWebResource(destination)
+                        || evaluateNavigation(destination)
+                        == GuardianWebsiteNavigationPolicy.Decision.ALLOW) {
+                    return null;
+                }
+
+                // This callback runs off the UI thread. Return an explicit
+                // empty 403 response; do not touch Views or show a Toast here.
+                return new WebResourceResponse(
+                        "text/plain",
+                        "UTF-8",
+                        403,
+                        "Forbidden",
+                        Collections.singletonMap("Cache-Control", "no-store"),
+                        new ByteArrayInputStream(new byte[0]));
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
                 return shouldBlockNavigation(request.getUrl().toString(), false);
             }
@@ -400,6 +424,16 @@ public final class LearningSitesActivity extends Activity {
     DownloadListener createDownloadListener() {
         return (url, userAgent, contentDisposition, mimeType, contentLength) ->
                 Toast.makeText(this, R.string.downloads_disabled, Toast.LENGTH_SHORT).show();
+    }
+
+    private boolean isLocalWebResource(String destination) {
+        if (destination == null) {
+            return false;
+        }
+        String normalized = destination.trim().toLowerCase(Locale.ROOT);
+        // These are local document data, not network requests to another host.
+        // WebView does not call shouldInterceptRequest for blob: or javascript: URLs.
+        return "about:blank".equals(normalized) || normalized.startsWith("data:");
     }
 
     private GuardianWebsiteNavigationPolicy.Decision evaluateNavigation(String destination) {
