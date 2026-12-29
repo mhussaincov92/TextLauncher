@@ -53,6 +53,16 @@ public final class GuardianNetworkFilterService extends VpnService {
         return statePreferences(context).getString(KEY_STATE, STATE_OFF);
     }
 
+    /**
+     * The service is deliberately not started after reboot. Clear any saved
+     * ACTIVE/STARTING state because the old TUN interface cannot survive reboot.
+     */
+    public static void resetSavedStateAfterBoot(Context context) {
+        if (!STATE_OFF.equals(getState(context))) {
+            setState(context, STATE_OFF);
+        }
+    }
+
     public static void requestStart(Context context) {
         setState(context, STATE_STARTING);
         Intent intent = new Intent(context, GuardianNetworkFilterService.class)

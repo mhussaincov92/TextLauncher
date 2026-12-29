@@ -124,6 +124,26 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
+    public void bootCompletedClearsStaleVpnStateAndStillReleasesFirstRunSetup() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        preferences.markSetupPrepared(-1);
+        context.getSharedPreferences("little_guardian_network_filter_state", Context.MODE_PRIVATE)
+                .edit().putString("state", GuardianNetworkFilterService.STATE_ACTIVE).commit();
+
+        new ademar.textlauncher.guardian.GuardianBootReceiver().onReceive(
+                context, new Intent(Intent.ACTION_BOOT_COMPLETED));
+
+        assertEquals("A VPN that is not restarted after reboot must not look active",
+                GuardianNetworkFilterService.STATE_OFF,
+                GuardianNetworkFilterService.getState(context));
+        assertTrue("The same boot broadcast must still release the first-run wizard",
+                preferences.activateSetupAfterBoot(-1));
+    }
+
+    @Test
     public void bootCompletedFallbackCanReleaseTheWizard() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
