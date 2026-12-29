@@ -93,7 +93,7 @@ Current recovery changes on this branch:
 - Setup preparation, restart guidance, and the wizard welcome page now provide a confirmed cancel route. It clears the setup boot trigger and drafts, keeps the existing PIN, and opens Android Home settings.
 - Device Owner Lock Task now retains the Android Global Actions power menu. Child-mode policy must not suppress the physical power-off/restart route.
 
-Validation state: the recovery work is now covered by successful automatic workflow run #84 on commit \`23a48d5\`. The Android 12 emulator passed all 55 instrumentation tests at the default font scale and all 55 again at font scale 1.3. The build also uploaded the debug APK and instrumentation reports. The force-stop acceptance check remains host-driven / physical-device work because an in-process instrumentation test cannot force-stop its own runner.
+Validation state: the recovery work is now covered by successful automatic workflow run #84 on commit `23a48d5`. The Android 12 emulator passed all 55 instrumentation tests at the default font scale and all 55 again at font scale 1.3. The build also uploaded the debug APK and instrumentation reports. The force-stop acceptance check remains host-driven / physical-device work because an in-process instrumentation test cannot force-stop its own runner.
 
 **Important blocker:** the in-app recovery button still requires the parent's PIN. There is no independent offline recovery credential connected to the app yet. Do not provision Device Owner on an everyday family device until a separate, parent-held recovery method is implemented and physically tested. The ordinary preview mode remains the safe test mode for the S4 mini and Moto G55 until then.
 
@@ -103,10 +103,23 @@ The installation decision is recorded in [PARENT-KEY-INSTALL-EXPERIENCE.md](PARE
 
 The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
 
+### Next implementation batch: one-APK installation roles
+
+1. Add a persisted installation role: `CHILD` or `PARENT`.
+2. On a new install only, present a clearly labelled, accessible choice before child Home setup or Parent Key setup.
+3. Migrate any existing install with child preferences, a parent PIN, setup state or child-role activity history to `CHILD` without showing a role chooser or changing its Home behaviour during upgrade.
+4. Add tests for fresh install choice, upgrade migration, interrupted role selection, role reset, and prevention of accidental role switching.
+5. In `PARENT`, launch only the compact Parent Key screen. Do not start the child launcher, first-run wizard, usage monitor, VPN, Home role, Device Owner or child restrictions. Do not request Usage Access or VPN permissions; request camera permission only when the scanner is opened.
+6. In `CHILD`, retain the existing launcher and setup behaviour. Never create or expose the parent's private signing key in the child role.
+7. Only after role and migration tests pass, add Keystore signing and the supervised pairing flow. Do not connect recovery actions until durable replay storage and lost-parent-phone recovery are ready.
+
+The same Android APK is the product decision: one download, one package identity, two installation roles. A separate companion-app listing is explicitly out of scope for the first Android release.
+
+
 - Protocol v1 defines a 90-second, nonce-based challenge timed against the child device's monotonic elapsed clock (not editable wall time), and a signed response bound to one installation, one action and one monotonically increasing counter.
 - Its initial allowlist is deliberately narrow: forgotten-PIN reset and Little Guardian's own Restore normal phone use operation. The PIN is entered on the child device; it never travels in the QR.
 - P-256 ECDSA/SHA-256 signs the complete canonical challenge. The code rejects another curve, malformed or unknown protocol versions, unknown actions, expired requests, signatures from a different parent key, and approvals for a different challenge.
-- Replay protection is specified as a synchronous durable commit that must occur before an action. The Java core exposes a fail-closed \`ReplayGuard\` contract; the test guard is deliberately in-memory and is not production storage.
+- Replay protection is specified as a synchronous durable commit that must occur before an action. The Java core exposes a fail-closed `ReplayGuard` contract; the test guard is deliberately in-memory and is not production storage.
 - The current change adds the pure-Java wire-format/signature core and unit tests only. It does not add a companion app, Android Keystore adapter, supervised pairing, persistent replay store, QR camera, or recovery UI.
 - Next: integrate the parent's non-exportable Keystore key and per-approval authentication; design and test supervised pairing/replacement and a physically separate lost-phone recovery credential; then add the durable child-side replay store. Only after those pieces pass should QR scanning and the first two recovery actions be connected.
 

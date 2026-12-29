@@ -13,6 +13,17 @@ The parent installs the same Little Guardian APK once, chooses **Parent's phone*
 
 A program on the parent device is still required for dynamic QR challenge signing. A standard camera can recognise a QR code and display its text, but cannot safely hold the paired private key, authenticate an adult for each request, sign the exact requested action and return a cryptographic response. The QR itself must not contain a master PIN or reusable unlock token.
 
+## Binding product decision: one app, two roles
+
+This is the agreed **two-in-one Little Guardian mechanism**. Ship one Android APK, under one application ID, with two mutually exclusive roles selected on a genuinely new installation:
+
+- **Child's device** starts the existing launcher and child setup.
+- **Parent's phone** starts the compact Parent Key experience.
+
+It is one installation package and one download, not two apps bundled together and not a separate companion-app product. The parent can install exactly the same APK from the same download source as the child's device. Parent Key functionality belongs to a separate, isolated mode within that installed app.
+
+Do not change this decision by introducing a second Android app listing, separate companion APK or second package identity for the initial Android release without an explicit product decision.
+
 ## Why not use only the phone camera or a generic QR scanner?
 
 The child QR contains a fresh nonce, device identity, counter and one requested action. The parent must sign all of those fields with the paired private key after a clear approval step. The child's device then verifies the signature and consumes the request once.
