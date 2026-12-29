@@ -142,6 +142,7 @@ public final class FirstRunSetupActivity extends Activity {
         body(content, R.string.setup_prepare_message);
         LinearLayout actions = vertical();
         button(actions, R.string.setup_choose_home, this::chooseHome);
+        button(actions, R.string.setup_cancel_setup, this::confirmCancelSetup);
         setScreen(content, actions);
     }
 
@@ -158,6 +159,7 @@ public final class FirstRunSetupActivity extends Activity {
                         .setMessage(R.string.setup_restart_help)
                         .setPositiveButton(android.R.string.ok, null)
                         .show());
+        button(actions, R.string.setup_cancel_setup, this::confirmCancelSetup);
         setScreen(content, actions);
     }
 
@@ -264,7 +266,7 @@ public final class FirstRunSetupActivity extends Activity {
         LinearLayout navigation = new LinearLayout(this);
         navigation.setOrientation(LinearLayout.HORIZONTAL);
         if (step == WELCOME) {
-            Button leave = button(navigation, R.string.setup_leave_later, this::leaveLater);
+            Button leave = button(navigation, R.string.setup_cancel_setup, this::confirmCancelSetup);
             leave.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         } else {
             Button back = button(navigation, R.string.setup_back, this::back);
@@ -649,7 +651,36 @@ public final class FirstRunSetupActivity extends Activity {
         return builder.toString();
     }
 
-    private void leaveLater() {
+    private void confirmCancelSetup() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.setup_cancel_title)
+                .setMessage(R.string.setup_cancel_message)
+                .setNegativeButton(R.string.setup_cancel_keep, null)
+                .setPositiveButton(R.string.setup_cancel_confirm,
+                        (dialog, which) -> cancelSetup())
+                .show();
+    }
+
+    private void cancelSetup() {
+        if (!preferences.dismissFirstRunSetup()) {
+            Toast.makeText(this, R.string.setup_cancel_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
+            if (homeSettings.resolveActivity(getPackageManager()) != null) {
+                startActivity(homeSettings);
+            } else {
+                Intent generalSettings = new Intent(Settings.ACTION_SETTINGS);
+                if (generalSettings.resolveActivity(getPackageManager()) != null) {
+                    startActivity(generalSettings);
+                } else {
+                    Toast.makeText(this, R.string.setup_home_settings_failed, Toast.LENGTH_LONG).show();
+                }
+            }
+        } catch (RuntimeException exception) {
+            Toast.makeText(this, R.string.setup_home_settings_failed, Toast.LENGTH_LONG).show();
+        }
         finish();
     }
 
@@ -658,7 +689,8 @@ public final class FirstRunSetupActivity extends Activity {
         if (preferences != null && preferences.isSetupActive() && preferences.getSetupStep() > 0) {
             back();
         } else {
-            super.onBackPressed();
+            // Back at the first page must not close into an unfinished Home loop.
+            confirmCancelSetup();
         }
     }
 }

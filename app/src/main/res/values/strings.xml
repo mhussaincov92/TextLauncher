@@ -233,6 +233,17 @@
     <string name="setup_back">Back</string>
     <string name="setup_finish">Finish setup</string>
     <string name="setup_leave_later">Leave setup for later</string>
+    <string name="setup_cancel_setup">Cancel setup and choose another Home app</string>
+    <string name="setup_cancel_title">Cancel Little Guardian setup?</string>
+    <string name="setup_cancel_message">This clears the unfinished setup and opens Android Home settings so you can choose your usual Home app. No child-mode restrictions will be enabled. Your existing parent PIN and saved settings are kept.</string>
+    <string name="setup_cancel_confirm">Cancel setup</string>
+    <string name="setup_cancel_keep">Keep setting up</string>
+    <string name="setup_cancel_failed">Android could not save the cancellation. Setup is still available; try again.</string>
+    <string name="restore_normal_use">Restore normal phone use</string>
+    <string name="restore_normal_use_title">Restore normal phone use?</string>
+    <string name="restore_normal_use_message">This turns child mode off, stops Little Guardian's time monitor and test VPN, removes the kiosk restrictions it can clear, and opens Android Home settings. Your parent PIN and approved-app choices are kept. Check the result before leaving this screen.</string>
+    <string name="restore_normal_use_confirm">Restore phone use</string>
+    <string name="restore_normal_use_done">Little Guardian has stopped its controls and Android reports that its kiosk restrictions are cleared. Choose your usual Home app in Android Settings.</string>
     <string name="setup_no_apps">No apps selected</string>
     <string name="setup_no_websites">No websites added</string>
     <string name="setup_finish_needs_usage">You chose a daily app-time limit, but Usage Access is still off. The limit cannot work until you switch it on in Android Settings. You can open settings now or go back and leave the limit off.</string>

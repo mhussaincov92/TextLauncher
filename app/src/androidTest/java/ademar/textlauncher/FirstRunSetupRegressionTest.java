@@ -235,6 +235,82 @@ public final class FirstRunSetupRegressionTest {
     }
 
     @Test
+    public void cancelledSetupClearsBootTriggerAndDoesNotReopenOnNextLaunch() {
+        preferences.setParentPin(TEST_PIN);
+        assertTrue(preferences.markSetupPrepared(42));
+        preferences.markSetupBootDetected();
+        assertTrue(preferences.activateSetupAfterBoot(42));
+        preferences.setSetupDraftApps(Collections.singleton("com.example.draft"));
+        preferences.setSetupDraftWebsites("school.example");
+
+        assertTrue(preferences.dismissFirstRunSetup());
+
+        GuardianPreferences afterCancel = new GuardianPreferences(context);
+        assertTrue(afterCancel.isSetupDismissed());
+        assertFalse(afterCancel.isSetupPrepared());
+        assertFalse(afterCancel.isSetupActive());
+        assertFalse(afterCancel.isFirstRunSetupPending());
+        assertTrue(afterCancel.getSetupDraftApps().isEmpty());
+        assertEquals("", afterCancel.getSetupDraftWebsites());
+        assertTrue("The parent PIN must be retained", afterCancel.verifyParentPin(TEST_PIN));
+
+        assertTrue("A later explicit setup preparation can be started",
+                afterCancel.markSetupPrepared(50));
+        assertFalse(afterCancel.isSetupDismissed());
+        assertTrue(afterCancel.isFirstRunSetupPending());
+    }
+
+    @Test
+    public void interruptedPolicyActivationIsDurablyMarkedForRecovery() {
+        assertTrue(preferences.beginChildModeActivation());
+
+        GuardianPreferences afterProcessRestart = new GuardianPreferences(context);
+        assertTrue(afterProcessRestart.isPolicyTransitionPending());
+        assertTrue(afterProcessRestart.isPolicyRecoveryRequired());
+        assertFalse(afterProcessRestart.isChildModeEnabled());
+    }
+
+    @Test
+    public void policyActivationPublishesActiveStateAndClearsJournalAtomically() {
+        assertTrue(preferences.beginChildModeActivation());
+        assertTrue(preferences.completeChildModeActivation());
+
+        GuardianPreferences afterProcessRestart = new GuardianPreferences(context);
+        assertTrue(afterProcessRestart.isChildModeEnabled());
+        assertFalse(afterProcessRestart.isPolicyTransitionPending());
+        assertFalse(afterProcessRestart.isPolicyRecoveryRequired());
+    }
+
+    @Test
+    public void interruptedPolicyRecoveryCanBeResumedAfterProcessRestart() {
+        preferences.setChildModeEnabled(true);
+        assertTrue(preferences.beginPolicyRecovery());
+
+        GuardianPreferences afterProcessRestart = new GuardianPreferences(context);
+        assertFalse(afterProcessRestart.isChildModeEnabled());
+        assertTrue(afterProcessRestart.isPolicyTransitionPending());
+
+        assertTrue(afterProcessRestart.beginPolicyRecovery());
+        assertTrue(afterProcessRestart.finishPolicyRecovery(true));
+        GuardianPreferences recovered = new GuardianPreferences(context);
+        assertFalse(recovered.isChildModeEnabled());
+        assertFalse(recovered.isPolicyTransitionPending());
+        assertFalse(recovered.isPolicyRecoveryRequired());
+    }
+
+    @Test
+    public void failedPolicyRecoveryLeavesVisibleRetryStateWithoutLoop() {
+        preferences.setChildModeEnabled(true);
+        assertTrue(preferences.beginPolicyRecovery());
+        assertTrue(preferences.finishPolicyRecovery(false));
+
+        GuardianPreferences afterProcessRestart = new GuardianPreferences(context);
+        assertFalse(afterProcessRestart.isChildModeEnabled());
+        assertFalse(afterProcessRestart.isPolicyTransitionPending());
+        assertTrue(afterProcessRestart.isPolicyRecoveryRequired());
+    }
+
+    @Test
     public void setupStepRejectsOutOfRangeValues() {
         preferences.setSetupStep(0);
         preferences.setSetupStep(6);
