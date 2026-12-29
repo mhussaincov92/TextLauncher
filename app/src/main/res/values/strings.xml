@@ -241,7 +241,7 @@
     <string name="setup_cancel_failed">Android could not save the cancellation. Setup is still available; try again.</string>
     <string name="restore_normal_use">Restore normal phone use</string>
     <string name="restore_normal_use_title">Restore normal phone use?</string>
-    <string name="restore_normal_use_message">This turns child mode off, stops Little Guardian's time monitor and test VPN, removes the kiosk restrictions it can clear, and opens Android Home settings. Your parent PIN and approved-app choices are kept. Check the result before leaving this screen.</string>
+    <string name="restore_normal_use_message">This turns child mode off, stops Little Guardian\'s time monitor and test VPN, removes the kiosk restrictions it can clear, and opens Android Home settings. Your parent PIN and approved-app choices are kept. Check the result before leaving this screen.</string>
     <string name="restore_normal_use_confirm">Restore phone use</string>
     <string name="restore_normal_use_done">Little Guardian has stopped its controls and Android reports that its kiosk restrictions are cleared. Choose your usual Home app in Android Settings.</string>
     <string name="setup_no_apps">No apps selected</string>
