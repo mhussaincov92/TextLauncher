@@ -322,32 +322,10 @@ public final class GuardianNetworkFilterLifecycleTest {
         return false;
     }
 
-    @Test
-    public void forceStoppingGuardianRemovesItsVpnAndKeepsOtherAppsOnSystemNetwork() throws Exception {
-        startVpnFromParentControls();
-        assertSeparateProbePackageUsesSystemNetwork();
-
-        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        device.executeShellCommand("am force-stop " + context.getPackageName());
-
-        // Re-launch through the normal Activity path. Its parent-screen status
-        // reconciliation runs in the actual Little Guardian process/UID.
-        AccessibilityChecks.enable().setRunChecksFromRootView(true);
-        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
-            onView(withId(R.id.open_parent_controls)).perform(click());
-            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
-            onView(withText(R.string.unlock)).perform(click());
-
-            onView(withText(R.string.network_filter_status_off))
-                    .perform(scrollTo())
-                    .check(matches(isDisplayed()));
-        }
-
-        assertEquals("The app must not retain a stale ACTIVE status after force-stop",
-                GuardianNetworkFilterService.STATE_OFF,
-                GuardianNetworkFilterService.getState(context));
-        assertSeparateProbePackageUsesSystemNetwork();
-    }
+    // A shell force-stop would also kill the instrumentation process because
+    // this runner is hosted in the target app. Process-death state reconciliation
+    // is covered by the stale-state test; hardware/host-driven force-stop is
+    // retained as a manual acceptance check instead of a self-terminating test.
 
     private void waitForState(String expected, long timeoutMillis) {
         long deadline = SystemClock.elapsedRealtime() + timeoutMillis;

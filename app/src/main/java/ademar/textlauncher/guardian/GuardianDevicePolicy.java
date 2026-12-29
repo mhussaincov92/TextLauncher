@@ -82,7 +82,11 @@ public final class GuardianDevicePolicy {
             dpm.setPermittedAccessibilityServices(admin, null);
             dpm.setLockTaskPackages(admin, lockTaskPackages.toArray(new String[0]));
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                dpm.setLockTaskFeatures(admin, DevicePolicyManager.LOCK_TASK_FEATURE_NONE);
+                // Keep Android's long-press power menu available while kiosk
+                // mode is active. Power-off/restart must remain a physical
+                // fallback; do not suppress Global Actions as LOCK_TASK_FEATURE_NONE does.
+                dpm.setLockTaskFeatures(
+                        admin, DevicePolicyManager.LOCK_TASK_FEATURE_GLOBAL_ACTIONS);
             }
             dpm.setStatusBarDisabled(admin, true);
             dpm.setUninstallBlocked(admin, context.getPackageName(), true);
