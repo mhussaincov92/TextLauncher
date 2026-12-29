@@ -80,6 +80,8 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Android instrumentation checks local file/content access, mixed content, cookies, pop-ups, JavaScript window creation and geolocation settings.
 - Permission, geolocation, pop-up and TLS error callbacks are verified without contacting public hosts.
 - These are browser-only controls; they do not filter traffic from other applications.
+- The experimental VPN controls are in the PIN-protected parent screen, use 56dp parent controls, and explain before Android consent that Stage 0 installs no routes or DNS servers and does not filter traffic.
+- Android instrumentation uses UI Automator to accept the system VPN consent when needed, confirm that the empty TUN interface reaches active state, and stop it from the parent screen. This validates the consent/start/stop path on the emulator, not physical-device VPN-provider coexistence or revoke behaviour.
 
 ## Instrumentation isolation and focus diagnostics
 

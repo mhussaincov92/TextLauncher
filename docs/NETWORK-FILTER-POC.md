@@ -34,7 +34,7 @@ References:
 - Android VPN revocation closes the TUN descriptor and stops the service. Service destruction and explicit Stop also close the descriptor and remove the notification.
 - Always-on VPN support is explicitly disabled and there is no boot receiver action for this service.
 - JVM tests assert that the tunnel plan has no routes and no DNS servers. Android instrumentation checks the VPN service permission, disabled always-on metadata, and the accessible no-traffic explanation.
-- Android 12 emulator and Android 16 physical-device start/stop/revoke checks remain required. Do not add a default route or DNS server in this stage.
+- Android 12 emulator instrumentation now exercises the real system-consent/start/Stop path. Physical-device VPN-provider coexistence, notification behaviour, manual revoke and ordinary-connectivity restoration still require checks on Android 16 hardware. Do not add a default route or DNS server in this stage.
 
 ### Stage 1 — harmless packet-capture route
 

@@ -119,6 +119,7 @@
     <string name="network_filter_heading">Experimental network filter</string>
     <string name="network_filter_start">Set up the test VPN interface</string>
     <string name="network_filter_stop">Stop the test VPN interface</string>
+    <string name="network_filter_stop_confirm">Stop now</string>
     <string name="network_filter_starting_button">Starting or stopping the test VPN</string>
     <string name="network_filter_status_off">The test VPN is off. No network traffic is changed.</string>
     <string name="network_filter_status_starting">Android is starting the test VPN. No traffic rules are installed.</string>

@@ -828,7 +828,7 @@ public final class Activity extends android.app.Activity implements
             new AlertDialog.Builder(this)
                     .setTitle(R.string.network_filter_stop_title)
                     .setMessage(R.string.network_filter_stop_message)
-                    .setPositiveButton(R.string.network_filter_stop, (dialog, which) ->
+                    .setPositiveButton(R.string.network_filter_stop_confirm, (dialog, which) ->
                             GuardianNetworkFilterService.requestStop(this))
                     .setNegativeButton(R.string.network_filter_cancel, null)
                     .show();
