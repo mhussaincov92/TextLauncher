@@ -558,12 +558,19 @@ public final class FirstRunSetupActivity extends Activity {
         EditText field = new EditText(this);
         field.setHint(hint);
         field.setInputType(type);
-        field.setSingleLine((type & InputType.TYPE_TEXT_FLAG_MULTI_LINE) == 0);
+        boolean multiline = (type & InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0;
+        field.setSingleLine(!multiline);
         field.setTextSize(18f);
-        field.setMinHeight(dp(56));
+
+        // minHeight alone can be measured shorter by the EditText background at
+        // enlarged font scales. Use an explicit 56dp height for single-line
+        // fields; retain wrap-content for the multi-line website editor.
+        int targetHeight = dp(multiline ? 112 : 56);
+        field.setMinHeight(targetHeight);
         field.setPadding(dp(12), dp(10), dp(12), dp(10));
         root.addView(field, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                multiline ? ViewGroup.LayoutParams.WRAP_CONTENT : targetHeight));
         return field;
     }
 
