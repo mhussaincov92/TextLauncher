@@ -39,9 +39,9 @@ public final class GuardianNetworkFilterService extends VpnService {
 
     public static final String ACTION_STATUS_CHANGED =
             "com.localguardian.littleguardian.action.NETWORK_FILTER_STATUS_CHANGED";
-    private static final String ACTION_START =
+    static final String ACTION_START =
             "com.localguardian.littleguardian.action.START_EMPTY_NETWORK_TEST";
-    private static final String ACTION_STOP =
+    static final String ACTION_STOP =
             "com.localguardian.littleguardian.action.STOP_EMPTY_NETWORK_TEST";
 
     private static final String STATE_PREFERENCES = "little_guardian_network_filter_state";
@@ -120,7 +120,21 @@ public final class GuardianNetworkFilterService extends VpnService {
         }
     }
 
+    private static boolean isChildInstallation(Context context) {
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        return preferences.getInstallRole(
+                GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(context))
+                == GuardianInstallRole.Role.CHILD;
+    }
+
     public static void requestStart(Context context) {
+        if (!isChildInstallation(context)) {
+            // If a stale tunnel is recorded, leave the Stop path available.
+            if (!STATE_OFF.equals(getState(context))) {
+                requestStop(context);
+            }
+            return;
+        }
         setState(context, STATE_STARTING);
         Intent intent = new Intent(context, GuardianNetworkFilterService.class)
                 .setAction(ACTION_START);
@@ -172,6 +186,15 @@ public final class GuardianNetworkFilterService extends VpnService {
         }
         if (!ACTION_START.equals(action)) {
             setState(this, STATE_ERROR);
+            stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        if (!isChildInstallation(this)) {
+            // The service must enforce the role even when a caller sends an
+            // explicit Intent rather than using requestStart().
+            closeTunnel();
+            setState(this, STATE_OFF);
+            stopForeground(STOP_FOREGROUND_REMOVE);
             stopSelf(startId);
             return START_NOT_STICKY;
         }

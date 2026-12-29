@@ -39,6 +39,12 @@ public final class GuardianUsageMonitorService extends Service {
 
     public static void start(Context context) {
         Context appContext = context.getApplicationContext();
+        GuardianPreferences rolePreferences = new GuardianPreferences(appContext);
+        GuardianInstallRole.Role role = rolePreferences.getInstallRole(
+                GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(appContext));
+        if (role != GuardianInstallRole.Role.CHILD) {
+            return;
+        }
         Intent intent = new Intent(appContext, GuardianUsageMonitorService.class);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             appContext.startForegroundService(intent);
@@ -57,13 +63,31 @@ public final class GuardianUsageMonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         preferences = new GuardianPreferences(this);
+        if (!isChildInstallation()) {
+            // Parent and unselected installs must not initialise child-only helpers.
+            return;
+        }
         usageReader = new GuardianUsageStatsReader(this);
         devicePolicy = new GuardianDevicePolicy(this);
         createNotificationChannel();
     }
 
+    private boolean isChildInstallation() {
+        return preferences != null
+                && preferences.getInstallRole(
+                        GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(this))
+                == GuardianInstallRole.Role.CHILD;
+    }
+
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        // Android can recreate a sticky service with a null start intent. Recheck
+        // the role before foreground work or policy operations run.
+        if (!isChildInstallation() || usageReader == null || devicePolicy == null) {
+            handler.removeCallbacks(monitor);
+            stopSelfResult(startId);
+            return START_NOT_STICKY;
+        }
         startForeground(NOTIFICATION_ID, buildNotification(getString(R.string.monitor_notification_starting)));
         handler.removeCallbacks(monitor);
         handler.post(monitor);
@@ -71,6 +95,12 @@ public final class GuardianUsageMonitorService extends Service {
     }
 
     private void checkUsageAndApplyPolicy() {
+        if (!isChildInstallation()) {
+            handler.removeCallbacks(monitor);
+            stopForeground(true);
+            stopSelf();
+            return;
+        }
         if (!preferences.isChildModeEnabled() || !devicePolicy.isDeviceOwner()) {
             devicePolicy.setApprovedAppsSuspended(preferences.getApprovedAppPackages(), false);
             stopForeground(true);

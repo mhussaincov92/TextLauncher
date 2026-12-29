@@ -193,7 +193,7 @@ public final class Activity extends android.app.Activity implements
         super.onResume();
         // A role redirect can briefly pass through lifecycle callbacks. Do not
         // execute any child-only refresh or policy work before Child init.
-        if (!childRoleInitialized) {
+        if (!isChildRoleReadyForCallbacks()) {
             return;
         }
         if (!parentMode && guardianPreferences != null
@@ -220,10 +220,19 @@ public final class Activity extends android.app.Activity implements
         updateNetworkFilterControls();
     }
 
+    private boolean isChildRoleReadyForCallbacks() {
+        return childRoleInitialized
+                && guardianPreferences != null
+                && guardianPreferences.getInstallRole(
+                        GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(this))
+                == GuardianInstallRole.Role.CHILD;
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != NETWORK_FILTER_PERMISSION_REQUEST) {
+        if (!isChildRoleReadyForCallbacks()
+                || requestCode != NETWORK_FILTER_PERMISSION_REQUEST) {
             return;
         }
         if (resultCode == RESULT_OK) {
@@ -246,7 +255,8 @@ public final class Activity extends android.app.Activity implements
     public void onRequestPermissionsResult(
             int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode != NOTIFICATIONS_PERMISSION_REQUEST) {
+        if (!isChildRoleReadyForCallbacks()
+                || requestCode != NOTIFICATIONS_PERMISSION_REQUEST) {
             return;
         }
         updateNotificationControls();

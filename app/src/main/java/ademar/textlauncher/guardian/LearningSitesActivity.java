@@ -56,7 +56,14 @@ public final class LearningSitesActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        preferences = new GuardianPreferences(this);
+        GuardianPreferences installationPreferences = new GuardianPreferences(this);
+        GuardianInstallRole.Role role = installationPreferences.getInstallRole(
+                GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(this));
+        if (role != GuardianInstallRole.Role.CHILD) {
+            GuardianInstallRoleNavigation.launchForRole(this, role);
+            return;
+        }
+        preferences = installationPreferences;
         usageStatsReader = new GuardianUsageStatsReader(this);
         configureServiceWorkerProtection();
         root = new LinearLayout(this);

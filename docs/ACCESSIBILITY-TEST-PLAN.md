@@ -112,3 +112,12 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Test with TalkBack and SandFly: reach the button by linear navigation and keyboard Tab, read the full dialog explanation, activate Cancel, then repeat and activate Restore. Check that the Home settings screen is announced after a successful rollback.
 - First-run preparation, restart guidance, and the welcome page have a Cancel setup and choose another Home app action. Its confirmation explains that drafts and pending boot state are cleared while a configured parent PIN is preserved. Test the positive and negative dialog actions with TalkBack and keyboard navigation.
 - Preference regression tests cover write-ahead activation, interrupted rollback, failed recovery state, and setup dismissal. These tests verify the persistent state model; they do not simulate a real process kill between every DevicePolicyManager call. Physical or host-driven tests must cover those crash points.
+
+
+## Installation-role service isolation
+
+- Usage Monitor and VPN enforce the installation role inside their own service entry points, not only in the UI methods that normally start them. Parent or unselected installs must not initialise Usage Access / Device Policy helpers or start the experimental VPN.
+- VPN Stop remains available regardless of installation role so a stale tunnel can always be closed.
+- Learning Sites resolves the installation role before creating its Usage Access reader, WebView or service-worker policy. Direct Parent or unselected entry routes to Parent Key or the role chooser.
+- Android activity-result and runtime-permission callbacks are ignored until Child mode is initialised and the selected role is revalidated.
+- Emulator tests verify these component boundaries; manual TalkBack/SandFly navigation and physical Android 9 / Android 16 behaviour remain required release checks.

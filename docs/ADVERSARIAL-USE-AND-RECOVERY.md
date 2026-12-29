@@ -95,3 +95,13 @@ These checks protect the one-APK / two-role boundary independently of the Child-
 ## Release gate
 
 Do not add always-on VPN, default routes, DNS interception, VPN lockdown, Safe Boot restrictions, or more restrictive system UI settings until the corresponding fallback has a repeatable test and a verified physical-device escape. Device Owner remains a lab-only experiment until the forgotten-PIN / deprovisioning path exists.
+
+
+## Service and activity role-boundary checks
+
+- [ ] Directly start the usage-monitor service in Parent and unselected roles, including an actionless start matching the intent shape used during a sticky restart. It must stop before creating Usage Access / Device Policy helpers or publishing the Child time-control notification.
+- [ ] Verify the public usage-monitor start helper also refuses Parent and unselected roles. A Child-role restart must re-read the installation role before foreground work or policy operations.
+- [ ] Send the VPN service an explicit START intent in Parent and unselected roles, bypassing its helper; it must leave the VPN off. The public start helper must refuse too.
+- [ ] Send the VPN STOP intent in Parent mode; it must clear stale service state. Stop must remain available regardless of installation role.
+- [ ] Explicitly launch Learning Sites in Parent mode and while unselected; it must route to Parent Key / the role chooser before creating Usage Access or WebView helpers.
+- [ ] Return from Android VPN-consent and notification-permission callbacks only when Child mode is initialised and the Child role is still selected. A late callback must not start Child-only work after a role redirect or storage change.

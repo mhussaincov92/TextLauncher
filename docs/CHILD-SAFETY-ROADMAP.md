@@ -115,7 +115,9 @@ The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTO
 - Automatic CI for the role selector, expanded adversarial role-storage tests and wrong-typed preference handling passed in runs #95–#97. Run #96 passed 80/80 Android 12 instrumentation tests at both default and 1.3× font scale; run #97 passed 83/83 at both scales. Build, JVM tests, instrumentation reports and debug APK uploads all succeeded.
 - Run #98 exposed one invalid test setup: it attempted to start the Child Home activity after deliberately disabling that activity component. The product behaviour was not implicated; the test was corrected to exercise the genuine fresh-install state in commit 40db35d.
 - Run #99 passed the build, JVM tests and all 86 Android instrumentation tests at both default and 1.3× font scale. The run uploaded the instrumentation reports and debug APK.
-- The next five lifecycle regressions exercise reverse Parent Key entry from Child/unselected roles, chooser recreation, Child activity recreation, and repeated Parent app-icon launches. Real TalkBack/SandFly/eSpeak-NG checks on hardware remain necessary.
+- Run #100 passed the build, JVM suite and all 91 Android 12 instrumentation tests at both default and 1.3× font scale. The instrumentation reports and installable debug APK were uploaded.
+- The five lifecycle regressions in #100 cover reverse Parent Key entry from Child/unselected roles, chooser recreation, Child activity recreation, and repeated Parent app-icon launches. Real TalkBack/SandFly/eSpeak-NG checks on hardware remain necessary.
+- The next foundation batch hardens service boundaries: Usage Monitor and VPN independently enforce Child role, Learning Sites routes before creating child helpers, and late Activity permission results cannot run Child-only work. Its adversarial checks cover direct component starts and role-independent VPN Stop.
 
 ### Next implementation batch: secure Parent Key identity
 
