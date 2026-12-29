@@ -5,6 +5,9 @@ import ademar.textlauncher.R;
 
 import android.content.Context;
 import android.content.Intent;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.VpnService;
 import android.os.SystemClock;
 
@@ -32,6 +35,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 
 @RunWith(AndroidJUnit4.class)
@@ -84,6 +88,7 @@ public final class GuardianNetworkFilterLifecycleTest {
             }
 
             waitForState(GuardianNetworkFilterService.STATE_ACTIVE, 15_000L);
+            assertDefaultNetworkRemainsOutsideTestVpn();
 
             onView(withText(R.string.network_filter_stop))
                     .perform(scrollTo())
@@ -95,6 +100,27 @@ public final class GuardianNetworkFilterLifecycleTest {
 
             waitForState(GuardianNetworkFilterService.STATE_OFF, 10_000L);
         }
+    }
+
+    private void assertDefaultNetworkRemainsOutsideTestVpn() {
+        ConnectivityManager manager =
+                (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+        assertNotNull("Android must expose ConnectivityManager for the routing check", manager);
+
+        long deadline = SystemClock.elapsedRealtime() + 5_000L;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            Network active = manager.getActiveNetwork();
+            if (active != null) {
+                NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
+                if (capabilities != null) {
+                    assertFalse("The empty test VPN must not become the app's default network",
+                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
+                    return;
+                }
+            }
+            SystemClock.sleep(100L);
+        }
+        throw new AssertionError("Could not verify that the default network remains outside the test VPN.");
     }
 
     private void waitForState(String expected, long timeoutMillis) {
