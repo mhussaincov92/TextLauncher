@@ -506,9 +506,11 @@ public final class Activity extends android.app.Activity implements
                 .setTitle(recoveryRequired
                         ? R.string.policy_recovery_required_title
                         : R.string.parent_controls)
-                .setMessage(recoveryRequired ? R.string.policy_recovery_required : 0)
                 .setView(padded(pin))
                 .setPositiveButton(R.string.unlock, null);
+        if (recoveryRequired) {
+            builder.setMessage(R.string.policy_recovery_required);
+        }
         if (!recoveryRequired) {
             builder.setNegativeButton(android.R.string.cancel, null);
         }
