@@ -6,6 +6,9 @@ import ademar.textlauncher.R;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.app.Notification;
+import android.app.NotificationManager;
+import android.service.notification.StatusBarNotification;
 import android.content.ServiceConnection;
 import android.net.VpnService;
 import android.os.Bundle;
@@ -227,6 +230,123 @@ public final class GuardianNetworkFilterLifecycleTest {
                     .perform(scrollTo())
                     .check(matches(isDisplayed()));
         }
+    }
+
+    private void startVpnFromParentControls() throws Exception {
+        boolean consentDialogExpected = VpnService.prepare(context) != null;
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+
+            onView(withText(R.string.network_filter_start))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()))
+                    .perform(click());
+            onView(withText(R.string.network_filter_explanation)).check(matches(isDisplayed()));
+            onView(withText(R.string.network_filter_continue)).perform(click());
+
+            if (consentDialogExpected) {
+                UiDevice device = UiDevice.getInstance(
+                        InstrumentationRegistry.getInstrumentation());
+                UiObject2 allowButton = device.wait(
+                        Until.findObject(By.res("android:id/button1")), 10_000L);
+                assertNotNull("Android VPN consent must present its positive action", allowButton);
+                allowButton.click();
+            }
+
+            waitForState(GuardianNetworkFilterService.STATE_ACTIVE, 15_000L);
+        }
+    }
+
+    @Test
+    public void notificationStopActionClosesTheVpnAndRemovesItsNotification() throws Exception {
+        startVpnFromParentControls();
+
+        NotificationManager manager =
+                (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        assertNotNull("Android must expose NotificationManager", manager);
+
+        Notification.Action stopAction = null;
+        for (StatusBarNotification active : manager.getActiveNotifications()) {
+            Notification notification = active.getNotification();
+            if (notification == null || notification.actions == null) {
+                continue;
+            }
+            for (Notification.Action action : notification.actions) {
+                if (action.title != null
+                        && getNotificationStopLabel().contentEquals(action.title)) {
+                    stopAction = action;
+                    break;
+                }
+            }
+            if (stopAction != null) {
+                break;
+            }
+        }
+
+        assertNotNull("The active VPN notification must expose a labelled Stop action", stopAction);
+        stopAction.actionIntent.send();
+        waitForState(GuardianNetworkFilterService.STATE_OFF, 10_000L);
+
+        long deadline = SystemClock.elapsedRealtime() + 5_000L;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            boolean notificationStillVisible = false;
+            for (StatusBarNotification active : manager.getActiveNotifications()) {
+                if (active.getId() == 5108) {
+                    notificationStillVisible = true;
+                    break;
+                }
+            }
+            if (!notificationStillVisible) {
+                return;
+            }
+            SystemClock.sleep(100L);
+        }
+        assertFalse("Stopping from the notification must remove the ongoing VPN notice",
+                hasVpnNotification(manager));
+    }
+
+    private String getNotificationStopLabel() {
+        return context.getString(R.string.network_filter_stop);
+    }
+
+    private boolean hasVpnNotification(NotificationManager manager) {
+        for (StatusBarNotification active : manager.getActiveNotifications()) {
+            if (active.getId() == 5108) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Test
+    public void forceStoppingGuardianRemovesItsVpnAndKeepsOtherAppsOnSystemNetwork() throws Exception {
+        startVpnFromParentControls();
+        assertSeparateProbePackageUsesSystemNetwork();
+
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        device.executeShellCommand("am force-stop " + context.getPackageName());
+
+        // Re-launch through the normal Activity path. Its parent-screen status
+        // reconciliation runs in the actual Little Guardian process/UID.
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+
+            onView(withText(R.string.network_filter_status_off))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+        }
+
+        assertEquals("The app must not retain a stale ACTIVE status after force-stop",
+                GuardianNetworkFilterService.STATE_OFF,
+                GuardianNetworkFilterService.getState(context));
+        assertSeparateProbePackageUsesSystemNetwork();
     }
 
     private void waitForState(String expected, long timeoutMillis) {
