@@ -3,13 +3,23 @@ package ademar.textlauncher.guardian;
 import ademar.textlauncher.Activity;
 import ademar.textlauncher.R;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
+import android.content.ServiceConnection;
 import android.net.VpnService;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.IBinder;
+import android.os.Looper;
+import android.os.Message;
+import android.os.Messenger;
+import android.os.RemoteException;
 import android.os.SystemClock;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
@@ -37,10 +47,15 @@ import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
 public final class GuardianNetworkFilterLifecycleTest {
     private static final String TEST_PARENT_PIN = "246810";
+    private static final String VPN_PROBE_PACKAGE = "com.localguardian.vpnprobe";
+    private static final int PROBE_MESSAGE_QUERY_NETWORK = 1;
+    private static final int PROBE_MESSAGE_NETWORK_RESULT = 2;
     private Context context;
 
     @Before
@@ -88,7 +103,7 @@ public final class GuardianNetworkFilterLifecycleTest {
             }
 
             waitForState(GuardianNetworkFilterService.STATE_ACTIVE, 15_000L);
-            assertNonAllowlistedTestProcessUsesSystemNetwork();
+            assertSeparateProbePackageUsesSystemNetwork();
 
             onView(withText(R.string.network_filter_stop))
                     .perform(scrollTo())
@@ -102,32 +117,79 @@ public final class GuardianNetworkFilterLifecycleTest {
         }
     }
 
-    private void assertNonAllowlistedTestProcessUsesSystemNetwork() {
-        // Instrumentation runs under its own package. Only the Little Guardian
-        // target package is allow-listed by the Stage 0 VPN service.
+    private void assertSeparateProbePackageUsesSystemNetwork() throws Exception {
+        // A different Context object or package label does not prove that the
+        // calling process has a different Android UID. Query a separately
+        // installed APK and verify the UID returned by its own process.
         Context instrumentationContext =
                 InstrumentationRegistry.getInstrumentation().getContext();
-        assertFalse("The test package must be separate from Little Guardian",
-                context.getPackageName().equals(instrumentationContext.getPackageName()));
+        Intent probeIntent = new Intent().setComponent(new ComponentName(
+                VPN_PROBE_PACKAGE, VPN_PROBE_PACKAGE + ".NetworkProbeService"));
 
-        ConnectivityManager manager = (ConnectivityManager)
-                instrumentationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
-        assertNotNull("Android must expose ConnectivityManager for the routing check", manager);
+        CountDownLatch resultReady = new CountDownLatch(1);
+        AtomicReference<Bundle> result = new AtomicReference<>();
+        AtomicReference<Throwable> probeError = new AtomicReference<>();
 
-        long deadline = SystemClock.elapsedRealtime() + 5_000L;
-        while (SystemClock.elapsedRealtime() < deadline) {
-            Network active = manager.getActiveNetwork();
-            if (active != null) {
-                NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
-                if (capabilities != null) {
-                    assertFalse("The non-allowlisted instrumentation package must use the system network",
-                            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
-                    return;
+        Messenger replyMessenger = new Messenger(new Handler(Looper.getMainLooper()) {
+            @Override
+            public void handleMessage(Message response) {
+                if (response.what == PROBE_MESSAGE_NETWORK_RESULT) {
+                    result.set(response.getData());
+                    resultReady.countDown();
                 }
             }
-            SystemClock.sleep(100L);
+        });
+
+        ServiceConnection connection = new ServiceConnection() {
+            @Override
+            public void onServiceConnected(ComponentName name, IBinder serviceBinder) {
+                try {
+                    Messenger service = new Messenger(serviceBinder);
+                    Message request = Message.obtain(null, PROBE_MESSAGE_QUERY_NETWORK);
+                    request.replyTo = replyMessenger;
+                    service.send(request);
+                } catch (RuntimeException | RemoteException exception) {
+                    probeError.set(exception);
+                    resultReady.countDown();
+                }
+            }
+
+            @Override
+            public void onServiceDisconnected(ComponentName name) {
+                probeError.set(new IllegalStateException(
+                        "The separate VPN probe service disconnected."));
+                resultReady.countDown();
+            }
+        };
+
+        boolean bound = instrumentationContext.bindService(
+                probeIntent, connection, Context.BIND_AUTO_CREATE);
+        assertTrue("The separate VPN probe APK must be installed and its service bindable", bound);
+        try {
+            assertTrue("The separate VPN probe did not return its network state",
+                    resultReady.await(10, TimeUnit.SECONDS));
+            if (probeError.get() != null) {
+                throw new AssertionError(
+                        "The separate VPN probe could not report network state.", probeError.get());
+            }
+
+            Bundle probe = result.get();
+            assertNotNull("The separate VPN probe must return a result", probe);
+            int probeUid = probe.getInt("uid", -1);
+            assertTrue("The probe must report its real Android application UID", probeUid >= 0);
+            assertNotEquals("The probe must run under a UID separate from Little Guardian",
+                    context.getApplicationInfo().uid, probeUid);
+            assertTrue("The non-allow-listed probe must have an active network",
+                    probe.getBoolean("has_active_network"));
+            assertTrue("The non-allow-listed probe must retain an internet-capable system network",
+                    probe.getBoolean("has_internet"));
+            assertTrue("The non-allow-listed probe must use a normal system transport",
+                    probe.getBoolean("has_system_transport"));
+            assertFalse("The non-allow-listed probe must bypass Little Guardian's VPN",
+                    probe.getBoolean("has_vpn_transport"));
+        } finally {
+            instrumentationContext.unbindService(connection);
         }
-        throw new AssertionError("Could not verify that the instrumentation package bypasses the test VPN.");
     }
 
     private void waitForState(String expected, long timeoutMillis) {

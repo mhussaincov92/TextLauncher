@@ -46,6 +46,12 @@ dependencies {
     androidTestUtil 'androidx.test:orchestrator:1.6.1'
 }
 
+// The VPN bypass probe is a separate APK so Android assigns it a genuinely
+// different application UID. Install it automatically before instrumentation.
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    dependsOn(":vpnProbe:installDebug")
+}
+
 java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(17)
