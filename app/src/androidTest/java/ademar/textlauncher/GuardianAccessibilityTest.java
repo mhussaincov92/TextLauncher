@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.speech.tts.TextToSpeech;
+import android.net.VpnService;
 import android.view.KeyEvent;
 
 import androidx.test.core.app.ActivityScenario;
@@ -13,6 +14,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.guardian.GuardianPreferences;
+import ademar.textlauncher.guardian.GuardianNetworkFilterService;
+import ademar.textlauncher.guardian.GuardianNetworkFilterTunnelPlan;
 import ademar.textlauncher.guardian.GuardianProtectedServicePackages;
 import ademar.textlauncher.guardian.LearningSitesActivity;
 import ademar.textlauncher.guardian.WebsiteAccessWindow;
@@ -57,6 +60,8 @@ public final class GuardianAccessibilityTest {
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                 .edit().clear().commit();
         GuardianPreferences preferences = new GuardianPreferences(context);
+        context.getSharedPreferences("little_guardian_network_filter_state", Context.MODE_PRIVATE)
+                .edit().clear().commit();
         preferences.setParentPin(TEST_PARENT_PIN);
         preferences.setDailyTimeLimitEnabled(true);
         preferences.setDailyLimitMinutes(60);
@@ -359,6 +364,62 @@ public final class GuardianAccessibilityTest {
             onView(withText("Open school.example.org")).check(matches(isDisplayed()));
             onView(withText("Open attacker.example")).check(doesNotExist());
         }
+    }
+
+    @Test
+    public void networkFilterManifestUsesProtectedVpnServiceAndDisablesAlwaysOn() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Intent intent = new Intent(VpnService.SERVICE_INTERFACE)
+                .setPackage(context.getPackageName());
+        ResolveInfo resolved = context.getPackageManager().resolveService(intent,
+                PackageManager.MATCH_DEFAULT_ONLY);
+
+        assertTrue("The VPN service must be registered with Android", resolved != null);
+        assertTrue("Only Android may bind to the VPN service",
+                "android.permission.BIND_VPN_SERVICE".equals(resolved.serviceInfo.permission));
+        assertTrue("The VPN service must be explicitly exported for Android to bind",
+                resolved.serviceInfo.exported);
+        assertTrue("Always-on VPN must remain disabled for this prototype",
+                resolved.serviceInfo.metaData != null
+                        && !resolved.serviceInfo.metaData.getBoolean(
+                                "android.net.VpnService.SUPPORTS_ALWAYS_ON", true));
+    }
+
+    @Test
+    public void experimentalNetworkFilterExplainsNoTrafficIsRoutedBeforeConsent() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+
+            onView(withText(R.string.network_filter_heading))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.network_filter_start))
+                    .perform(scrollTo())
+                    .check(matches(isClickable()))
+                    .perform(click());
+            onView(withText(R.string.network_filter_explanation))
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.network_filter_cancel)).perform(click());
+        }
+
+        assertTrue("Cancelling the explanation must leave the test VPN off",
+                GuardianNetworkFilterService.STATE_OFF.equals(
+                        GuardianNetworkFilterService.getState(context)));
+    }
+
+    @Test
+    public void experimentalTunnelPlanContainsNoRoutesAndNoDnsServers() {
+        assertTrue("The first VPN prototype must not route any destinations",
+                GuardianNetworkFilterTunnelPlan.getRoutes().isEmpty());
+        assertTrue("The first VPN prototype must not replace DNS",
+                GuardianNetworkFilterTunnelPlan.getDnsServers().isEmpty());
+        assertTrue("The interface needs a single host address, not a gateway subnet",
+                GuardianNetworkFilterTunnelPlan.getInterfacePrefixLength() == 32);
     }
 
     @Test

@@ -29,8 +29,11 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
    - Keep browser-only policy clearly separate from device-wide network filtering.
 
 2. **Whole-device and per-app internet controls — current development area**
-   - Prototype a local on-device Android `VpnService`; no remote server, account, cloud resolver or traffic-history collection.
-   - First prove explicit user consent, tunnel establishment, stop/revoke recovery and coexistence warnings before routing real traffic.
+   - The first VPN lifecycle slice is implemented on the feature branch: parent-only explanation, Android VPN consent, no-route/no-DNS TUN interface, visible foreground notification, explicit Stop, revoke cleanup and best-effort detection of an already active VPN.
+   - The prototype declares itself not eligible for always-on VPN and never starts on boot. It does not inspect packets, route internet traffic or apply filtering rules.
+   - The test tunnel setup is guarded by JVM assertions that its route and DNS lists remain empty; instrumentation checks the protected service declaration and the accessible parent consent explanation.
+   - Next, validate start/stop/revoke and traffic restoration on Android 12 emulator, then Android 16 hardware, before adding any packet reader.
+   - No remote server, account, cloud resolver or traffic-history collection.
    - Investigate per-app TCP/UDP owner mapping with `ConnectivityManager.getConnectionOwnerUid()` (Android 10/API 29+). It only supports TCP and UDP and only works for the active VpnService; unknown UIDs and unsupported protocols must have an explicit, tested policy.
    - Pure JVM policy evaluator added in this batch: tests explicit allow/deny, deny precedence, no explicit rule, unknown UID, unsupported protocol and unavailable UID attribution. It is not wired into a VPN or live network traffic.
    - Design DNS handling separately. Cover normal DNS, DNS-over-TLS, DNS-over-HTTPS, IPv4, IPv6, and DNS failure behaviour; do not claim domain blocking from a UID-only firewall.

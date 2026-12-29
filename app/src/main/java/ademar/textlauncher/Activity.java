@@ -15,6 +15,10 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.VpnService;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -52,6 +56,7 @@ import ademar.textlauncher.guardian.GuardianUsageStatsReader;
 import ademar.textlauncher.guardian.GuardianTimeBudget;
 import ademar.textlauncher.guardian.GuardianUsageMonitorService;
 import ademar.textlauncher.guardian.LearningSitesActivity;
+import ademar.textlauncher.guardian.GuardianNetworkFilterService;
 
 import static android.content.Intent.ACTION_MAIN;
 import static android.content.Intent.ACTION_PACKAGE_ADDED;
@@ -86,6 +91,10 @@ public final class Activity extends android.app.Activity implements
     private TextView websiteHoursStatus;
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
+    private static final int NETWORK_FILTER_PERMISSION_REQUEST = 5107;
+    private TextView networkFilterStatus;
+    private Button networkFilterButton;
+    private BroadcastReceiver networkFilterStateReceiver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -120,6 +129,21 @@ public final class Activity extends android.app.Activity implements
             registerReceiver(broadcastReceiver, intentFilter);
         }
 
+        networkFilterStateReceiver = new BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, Intent intent) {
+                updateNetworkFilterControls();
+            }
+        };
+        IntentFilter networkFilterIntent = new IntentFilter(
+                GuardianNetworkFilterService.ACTION_STATUS_CHANGED);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(networkFilterStateReceiver, networkFilterIntent,
+                    Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(networkFilterStateReceiver, networkFilterIntent);
+        }
+
         if (!guardianPreferences.isParentPinConfigured()) {
             showInitialPinSetup();
         }
@@ -150,6 +174,26 @@ public final class Activity extends android.app.Activity implements
         updateWebsiteTimeStatus();
         updateWebsiteAccessHoursStatus();
         updateAccessibilityStatus();
+        updateNetworkFilterControls();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != NETWORK_FILTER_PERMISSION_REQUEST) {
+            return;
+        }
+        if (resultCode == RESULT_OK) {
+            if (hasActiveVpnTransport()) {
+                showExistingVpnWarning();
+            } else {
+                GuardianNetworkFilterService.requestStart(this);
+            }
+        } else {
+            Toast.makeText(this, R.string.network_filter_permission_declined,
+                    Toast.LENGTH_LONG).show();
+        }
+        updateNetworkFilterControls();
     }
 
     @Override
@@ -170,6 +214,9 @@ public final class Activity extends android.app.Activity implements
         }
         if (broadcastReceiver != null) {
             unregisterReceiver(broadcastReceiver);
+        }
+        if (networkFilterStateReceiver != null) {
+            unregisterReceiver(networkFilterStateReceiver);
         }
         super.onDestroy();
     }
@@ -495,6 +542,22 @@ public final class Activity extends android.app.Activity implements
         internetScopeNote.setText(R.string.internet_scope_note);
         internetScopeNote.setPadding(0, dp(4), 0, dp(12));
         root.addView(internetScopeNote);
+
+        TextView networkFilterHeading = new TextView(this);
+        networkFilterHeading.setText(R.string.network_filter_heading);
+        networkFilterHeading.setTextSize(21f);
+        networkFilterHeading.setPadding(0, dp(16), 0, dp(8));
+        root.addView(networkFilterHeading);
+
+        networkFilterStatus = new TextView(this);
+        networkFilterStatus.setTextSize(15f);
+        networkFilterStatus.setPadding(0, dp(4), 0, dp(8));
+        root.addView(networkFilterStatus);
+
+        networkFilterButton = addAdminButton(
+                root, getString(R.string.network_filter_start), this::toggleNetworkFilter);
+        updateNetworkFilterControls();
+
         addAdminButton(root, getString(R.string.open_usage_access_settings), this::openUsageAccessSettings);
 
         TextView timeNote = new TextView(this);
@@ -721,6 +784,120 @@ public final class Activity extends android.app.Activity implements
                     ? R.string.child_mode_start_failed
                     : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void updateNetworkFilterControls() {
+        if (networkFilterStatus == null || networkFilterButton == null) {
+            return;
+        }
+        String state = GuardianNetworkFilterService.getState(this);
+        if (GuardianNetworkFilterService.STATE_ACTIVE.equals(state)) {
+            networkFilterStatus.setText(R.string.network_filter_status_active);
+            networkFilterButton.setText(R.string.network_filter_stop);
+            networkFilterButton.setContentDescription(getString(R.string.network_filter_stop));
+            networkFilterButton.setEnabled(true);
+        } else if (GuardianNetworkFilterService.STATE_STARTING.equals(state)
+                || GuardianNetworkFilterService.STATE_STOPPING.equals(state)) {
+            networkFilterStatus.setText(GuardianNetworkFilterService.STATE_STARTING.equals(state)
+                    ? R.string.network_filter_status_starting
+                    : R.string.network_filter_status_stopping);
+            networkFilterButton.setText(R.string.network_filter_starting_button);
+            networkFilterButton.setContentDescription(getString(R.string.network_filter_starting_button));
+            networkFilterButton.setEnabled(false);
+        } else if (GuardianNetworkFilterService.STATE_ERROR.equals(state)) {
+            networkFilterStatus.setText(R.string.network_filter_status_error);
+            networkFilterButton.setText(R.string.network_filter_start);
+            networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
+            networkFilterButton.setEnabled(true);
+        } else if (hasActiveVpnTransport()) {
+            networkFilterStatus.setText(R.string.network_filter_status_other_vpn);
+            networkFilterButton.setText(R.string.network_filter_start);
+            networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
+            networkFilterButton.setEnabled(true);
+        } else {
+            networkFilterStatus.setText(R.string.network_filter_status_off);
+            networkFilterButton.setText(R.string.network_filter_start);
+            networkFilterButton.setContentDescription(getString(R.string.network_filter_start));
+            networkFilterButton.setEnabled(true);
+        }
+    }
+
+    private void toggleNetworkFilter() {
+        String state = GuardianNetworkFilterService.getState(this);
+        if (GuardianNetworkFilterService.STATE_ACTIVE.equals(state)) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.network_filter_stop_title)
+                    .setMessage(R.string.network_filter_stop_message)
+                    .setPositiveButton(R.string.network_filter_stop, (dialog, which) ->
+                            GuardianNetworkFilterService.requestStop(this))
+                    .setNegativeButton(R.string.network_filter_cancel, null)
+                    .show();
+            return;
+        }
+        if (GuardianNetworkFilterService.STATE_STARTING.equals(state)
+                || GuardianNetworkFilterService.STATE_STOPPING.equals(state)) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.network_filter_explanation_title)
+                .setMessage(R.string.network_filter_explanation)
+                .setPositiveButton(R.string.network_filter_continue, (dialog, which) ->
+                        requestNetworkFilterConsent())
+                .setNegativeButton(R.string.network_filter_cancel, null)
+                .show();
+    }
+
+    private void requestNetworkFilterConsent() {
+        if (hasActiveVpnTransport()) {
+            showExistingVpnWarning();
+            return;
+        }
+        try {
+            Intent consent = VpnService.prepare(this);
+            if (consent != null) {
+                startActivityForResult(consent, NETWORK_FILTER_PERMISSION_REQUEST);
+            } else {
+                GuardianNetworkFilterService.requestStart(this);
+            }
+        } catch (RuntimeException exception) {
+            Toast.makeText(this, R.string.network_filter_start_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean hasActiveVpnTransport() {
+        ConnectivityManager manager =
+                (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) {
+            return false;
+        }
+        try {
+            for (Network network : manager.getAllNetworks()) {
+                NetworkCapabilities capabilities = manager.getNetworkCapabilities(network);
+                if (capabilities != null
+                        && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                    return true;
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // A vendor networking stack may not expose the full network list.
+        }
+        return false;
+    }
+
+    private void showExistingVpnWarning() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.network_filter_other_vpn_title)
+                .setMessage(R.string.network_filter_other_vpn_message)
+                .setPositiveButton(R.string.network_filter_open_vpn_settings, (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_VPN_SETTINGS));
+                    } catch (RuntimeException exception) {
+                        Toast.makeText(this, R.string.open_system_settings_failed,
+                                Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.network_filter_cancel, null)
+                .show();
     }
 
     private Button addAdminButton(LinearLayout root, String label, Runnable action) {

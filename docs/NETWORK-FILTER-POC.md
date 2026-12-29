@@ -27,11 +27,14 @@ References:
 
 ### Stage 0 — consent and lifecycle
 
-- Add a clearly labelled parent-only entry point with an explanation and separate Start and Stop actions.
-- Check whether the active network uses a VPN. If one is active, explain the conflict and do not proceed automatically.
-- Request Android VPN consent only after the parent chooses Start.
-- Establish and close a minimal TUN interface, report its state accessibly, and verify that Stop, revoke and service destruction restore ordinary network connectivity.
-- Do not add a default route or DNS server in this stage.
+- **Implemented in the feature branch:** a clearly labelled parent-only control explains the test before showing Android's VPN permission screen; Start and Stop are separate actions.
+- The app checks the tracked Android networks for an existing VPN transport and refuses to replace one automatically. This is a best-effort check; it does not identify a VPN provider or defeat per-app VPN exclusions.
+- The service establishes one local IPv4 interface address, `10.77.0.1/32`, and deliberately configures zero routes and zero DNS servers. There is no packet reader, packet writer, forwarding socket or filtering engine in this stage.
+- A foreground notification says that no routes or DNS servers are installed. The parent screen reports the service state and provides Stop.
+- Android VPN revocation closes the TUN descriptor and stops the service. Service destruction and explicit Stop also close the descriptor and remove the notification.
+- Always-on VPN support is explicitly disabled and there is no boot receiver action for this service.
+- JVM tests assert that the tunnel plan has no routes and no DNS servers. Android instrumentation checks the VPN service permission, disabled always-on metadata, and the accessible no-traffic explanation.
+- Android 12 emulator and Android 16 physical-device start/stop/revoke checks remain required. Do not add a default route or DNS server in this stage.
 
 ### Stage 1 — harmless packet-capture route
 
@@ -78,6 +81,16 @@ References:
 8. Verify per-app allow/deny, local-day rollover, windows crossing midnight, daylight-saving changes and byte-quota boundaries with synthetic traffic.
 9. Confirm TalkBack, SandFly and eSpeak-NG remain usable, and emergency calling is not interrupted.
 10. Confirm no network payload, hostname or URL history is persisted or sent anywhere.
+
+
+
+## Stage 0 implementation status — 29 December 2026
+
+The first implementation has a parent-only explanation and Start/Stop controls, requests Android's VPN consent, and starts a foreground `VpnService` only after consent. Its TUN plan uses `10.77.0.1/32` with no destination routes and no DNS servers. No packet reader, forwarding socket, packet inspection or filtering rule is present. A persistent notification includes a Stop action. The service closes its descriptor on explicit Stop, Android revoke and service destruction. Android's always-on VPN metadata is explicitly false; no boot receiver starts this service.
+
+The manifest uses `BIND_VPN_SERVICE` for the service and the Android 14 `systemExempted` foreground-service type. Android only allows that foreground-service type for qualifying integrations, including VPN apps configured through Android VPN settings. If the system refuses eligibility, the service reports an error and tears down rather than pretending the filter is active. See the Android foreground-service type requirements: https://developer.android.com/develop/background-work/services/fgs/service-types.
+
+Automated coverage checks the service manifest, accessible explanation, and the empty route/DNS plan. A successful emulator build does not replace the remaining device checks for consent, Stop, revocation, notification behaviour and ordinary connectivity restoration.
 
 ## Related implementation reference
 
