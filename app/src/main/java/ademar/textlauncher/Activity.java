@@ -464,6 +464,9 @@ public final class Activity extends android.app.Activity implements
 
         addAdminButton(root, getString(R.string.choose_approved_apps), this::showApprovedAppsEditor);
         addAdminButton(root, getString(R.string.edit_learning_sites), this::showWebsiteEditor);
+        addAdminButton(root, getString(guardianPreferences.isWebsiteSubdomainsAllowed()
+                ? R.string.website_matching_subdomains_current
+                : R.string.website_matching_exact_current), this::showWebsiteHostMatchingDialog);
         addAdminButton(root, getString(R.string.change_parent_pin), this::showChangePinDialog);
 
         usageStatus = new TextView(this);
@@ -873,6 +876,23 @@ public final class Activity extends android.app.Activity implements
             return false;
         }
         return true;
+    }
+
+    private void showWebsiteHostMatchingDialog() {
+        String[] choices = new String[] {
+                getString(R.string.website_matching_exact),
+                getString(R.string.website_matching_subdomains)
+        };
+        int selected = guardianPreferences.isWebsiteSubdomainsAllowed() ? 1 : 0;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.website_host_matching)
+                .setSingleChoiceItems(choices, selected, (dialog, which) -> {
+                    guardianPreferences.setWebsiteSubdomainsAllowed(which == 1);
+                    dialog.dismiss();
+                    showParentSettings();
+                })
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> showParentSettings())
+                .show();
     }
 
     private void showDailyTimeLimitDialog() {

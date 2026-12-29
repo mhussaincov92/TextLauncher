@@ -48,6 +48,14 @@ public final class GuardianWebsiteAllowlist {
      * The WebView applies this policy to main-frame and frame navigations.
      */
     public static boolean isAllowedHttpsNavigation(String address, Collection<String> allowedDomains) {
+        return isAllowedHttpsNavigation(address, allowedDomains, true);
+    }
+
+    /** When allowSubdomains is false, only an exact hostname match is allowed. */
+    public static boolean isAllowedHttpsNavigation(
+            String address,
+            Collection<String> allowedDomains,
+            boolean allowSubdomains) {
         if (address == null || allowedDomains == null || allowedDomains.isEmpty()) return false;
         final URI uri;
         try {
@@ -64,7 +72,10 @@ public final class GuardianWebsiteAllowlist {
         if (host == null) return false;
         for (String entry : allowedDomains) {
             String allowed = normalizeDomain(entry);
-            if (allowed != null && (host.equals(allowed) || host.endsWith("." + allowed))) return true;
+            if (allowed != null
+                    && (host.equals(allowed) || (allowSubdomains && host.endsWith("." + allowed)))) {
+                return true;
+            }
         }
         return false;
     }

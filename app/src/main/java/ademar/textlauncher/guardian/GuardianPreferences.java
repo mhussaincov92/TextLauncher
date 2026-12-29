@@ -24,6 +24,7 @@ public final class GuardianPreferences {
     private static final String KEY_PIN_LOCKOUT = "pin_lockout_until";
     private static final String KEY_ALLOWED_APPS = "approved_app_packages";
     private static final String KEY_ALLOWED_DOMAINS = "approved_domains";
+    private static final String KEY_WEBSITE_ALLOW_SUBDOMAINS = "website_allow_subdomains";
     private static final String KEY_CHILD_MODE = "child_mode_enabled";
     private static final String KEY_POLICY_RECOVERY_REQUIRED = "policy_recovery_required";
     private static final String KEY_SETUP_PREPARED = "setup_prepared";
@@ -155,6 +156,14 @@ public final class GuardianPreferences {
             }
         }
         preferences.edit().putStringSet(KEY_ALLOWED_DOMAINS, normalized).apply();
+    }
+
+    public boolean isWebsiteSubdomainsAllowed() {
+        return preferences.getBoolean(KEY_WEBSITE_ALLOW_SUBDOMAINS, true);
+    }
+
+    public void setWebsiteSubdomainsAllowed(boolean allowed) {
+        preferences.edit().putBoolean(KEY_WEBSITE_ALLOW_SUBDOMAINS, allowed).apply();
     }
 
     public boolean isDailyTimeLimitEnabled() {

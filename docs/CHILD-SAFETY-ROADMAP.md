@@ -14,10 +14,10 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 
 ## First-run setup
 
-- The first-run wizard is specified in [FIRST-RUN-SETUP-WIZARD.md](FIRST-RUN-SETUP-WIZARD.md); the UI and next-boot hand-off are not implemented yet.
-- The wizard must save progress locally, explain each Android setting before opening it, and show a review screen before committing the parent's choices.
-- Choosing Little Guardian as the Home app and granting Usage Access are explicit Android Settings actions. The app must verify the result when the parent returns.
-- The wizard must not provision Device Owner or apply lockdown policies. Stronger device-management policies remain a separate, parent-initiated phase after rollback and recovery are tested.
+- **Complete in the feature branch:** the seven-step first-run wizard, Home-role choice, next-boot hand-off, local draft recovery, explicit Usage Access round-trip, review and final save are implemented.
+- Android 12/API 31 CI passed 32 instrumentation tests at normal font scale and the same 32 at 1.3× font scale in workflow run 52421696531. Coverage includes invalid PIN/host/time inputs, Usage Access denial and grant, reboot gating, persistence, duplicate Finish, recreation, rotation and accessibility checks.
+- The wizard does not provision Device Owner or apply lockdown policies. Stronger device-management policies remain a separate, parent-initiated phase after rollback and recovery are tested.
+- Real TalkBack, SandFly and eSpeak-NG speech interaction still requires manual testing on the Unisoc tablet; emulator success is not a substitute.
 
 ## Next feature batches
 

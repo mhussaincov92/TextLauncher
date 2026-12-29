@@ -104,11 +104,12 @@ public final class LearningSitesActivity extends Activity {
 
     private void openDomain(String domain) {
         String url = "https://" + domain + "/";
-        if (!GuardianWebsiteAllowlist.isAllowedHttpsNavigation(url, preferences.getAllowedDomains())) {
+        GuardianWebsiteNavigationPolicy.Decision navigation = evaluateNavigation(url);
+        if (navigation == GuardianWebsiteNavigationPolicy.Decision.BLOCK_NOT_APPROVED) {
             showBlockedMessage();
             return;
         }
-        if (!preferences.isWebsiteAccessAllowedNow()) {
+        if (navigation == GuardianWebsiteNavigationPolicy.Decision.BLOCK_ACCESS_HOURS) {
             showWebsiteHoursClosed();
             return;
         }
@@ -316,7 +317,7 @@ public final class LearningSitesActivity extends Activity {
         root.addView(back);
     }
 
-    private WebView createWebView() {
+    WebView createWebView() {
         WebView view = new WebView(this);
         view.setContentDescription(getString(R.string.learning_site_page));
         WebSettings settings = view.getSettings();
@@ -332,8 +333,14 @@ public final class LearningSitesActivity extends Activity {
         settings.setGeolocationEnabled(false);
         settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false);
+        view.setWebChromeClient(createWebChromeClient());
+        view.setWebViewClient(createWebViewClient());
+        view.setDownloadListener(createDownloadListener());
+        return view;
+    }
 
-        view.setWebChromeClient(new WebChromeClient() {
+    WebChromeClient createWebChromeClient() {
+        return new WebChromeClient() {
             @Override
             public void onPermissionRequest(android.webkit.PermissionRequest request) {
                 request.deny();
@@ -356,60 +363,28 @@ public final class LearningSitesActivity extends Activity {
             ) {
                 return false;
             }
-        });
-        view.setWebViewClient(new WebViewClient() {
+        };
+    }
+
+    WebViewClient createWebViewClient() {
+        return new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView webView, WebResourceRequest request) {
-                // Internal blank pages are used when closing or blocking a page.
-                String destination = request.getUrl().toString();
-                if ("about:blank".equalsIgnoreCase(destination)) {
-                    return false;
-                }
-                if (!preferences.isWebsiteAccessAllowedNow()) {
-                    Toast.makeText(
-                            LearningSitesActivity.this,
-                            R.string.website_access_hours_closed,
-                            Toast.LENGTH_LONG
-                    ).show();
-                    return true;
-                }
-                // Apply host policy to navigation from frames as well as the main page.
-                return !isApproved(destination);
+                return shouldBlockNavigation(request.getUrl().toString(), false);
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView webView, String url) {
-                if ("about:blank".equalsIgnoreCase(url)) {
-                    return false;
-                }
-                return !isApproved(url);
+                // Legacy WebView callback must enforce the same hours/host policy.
+                return shouldBlockNavigation(url, false);
             }
 
             @Override
             public void onPageStarted(WebView webView, String url, android.graphics.Bitmap favicon) {
                 super.onPageStarted(webView, url, favicon);
-                // Defence in depth for a server redirect that bypasses URL interception.
-                if (!"about:blank".equalsIgnoreCase(url)
-                        && !preferences.isWebsiteAccessAllowedNow()) {
+                if (shouldBlockNavigation(url, true)) {
                     webView.stopLoading();
                     webView.loadUrl("about:blank");
-                    Toast.makeText(
-                            LearningSitesActivity.this,
-                            R.string.website_access_hours_closed,
-                            Toast.LENGTH_LONG
-                    ).show();
-                    return;
-                }
-                if (!"about:blank".equalsIgnoreCase(url)
-                        && !GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
-                                url, preferences.getAllowedDomains())) {
-                    webView.stopLoading();
-                    webView.loadUrl("about:blank");
-                    Toast.makeText(
-                            LearningSitesActivity.this,
-                            R.string.website_redirect_blocked,
-                            Toast.LENGTH_LONG
-                    ).show();
                 }
             }
 
@@ -419,19 +394,36 @@ public final class LearningSitesActivity extends Activity {
                 Toast.makeText(LearningSitesActivity.this, R.string.website_certificate_error,
                         Toast.LENGTH_LONG).show();
             }
-        });
-        view.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
-                Toast.makeText(this, R.string.downloads_disabled, Toast.LENGTH_SHORT).show());
-        return view;
+        };
     }
 
-    private boolean isApproved(String url) {
-        boolean allowed = GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
-                url, preferences.getAllowedDomains());
-        if (!allowed) {
-            Toast.makeText(this, R.string.blocked_site, Toast.LENGTH_LONG).show();
+    DownloadListener createDownloadListener() {
+        return (url, userAgent, contentDisposition, mimeType, contentLength) ->
+                Toast.makeText(this, R.string.downloads_disabled, Toast.LENGTH_SHORT).show();
+    }
+
+    private GuardianWebsiteNavigationPolicy.Decision evaluateNavigation(String destination) {
+        return GuardianWebsiteNavigationPolicy.evaluate(
+                destination,
+                preferences.getAllowedDomains(),
+                preferences.isWebsiteSubdomainsAllowed(),
+                preferences.isWebsiteAccessAllowedNow()
+        );
+    }
+
+    private boolean shouldBlockNavigation(String destination, boolean redirect) {
+        GuardianWebsiteNavigationPolicy.Decision decision = evaluateNavigation(destination);
+        if (decision == GuardianWebsiteNavigationPolicy.Decision.ALLOW) {
+            return false;
         }
-        return allowed;
+        if (decision == GuardianWebsiteNavigationPolicy.Decision.BLOCK_ACCESS_HOURS) {
+            Toast.makeText(this, R.string.website_access_hours_closed, Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this,
+                    redirect ? R.string.website_redirect_blocked : R.string.blocked_site,
+                    Toast.LENGTH_LONG).show();
+        }
+        return true;
     }
 
     private void showBlockedMessage() {

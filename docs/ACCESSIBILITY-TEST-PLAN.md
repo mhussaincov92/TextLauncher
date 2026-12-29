@@ -72,3 +72,14 @@ The expanded Android 12 instrumentation suite checks these setup failure and rec
 - The complete end-to-end test saves an example learning host and confirms that protected child mode remains off.
 
 CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This remains emulator evidence; it does not replace manual TalkBack, SandFly, and eSpeak-NG testing on the Unisoc tablet.
+
+
+## Browser and internet boundary regression tests
+
+- Both WebView navigation callback overloads use a single shared decision function for access hours and approved hosts.
+- Parent can select exact-host matching or approved-host-plus-subdomains matching; legacy installations retain the earlier subdomain behaviour by default.
+- Modern and legacy navigation, main-frame requests, nested frames and redirects are exercised with synthetic URLs.
+- Closed access hours block both callback overloads, while internal about:blank remains available to clear a page.
+- Android instrumentation checks local file/content access, mixed content, cookies, pop-ups, JavaScript window creation and geolocation settings.
+- Permission, geolocation, pop-up and TLS error callbacks are verified without contacting public hosts.
+- These are browser-only controls; they do not filter traffic from other applications.

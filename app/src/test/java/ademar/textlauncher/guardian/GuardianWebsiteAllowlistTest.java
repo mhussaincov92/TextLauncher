@@ -64,6 +64,28 @@ public class GuardianWebsiteAllowlistTest {
                 "https://school.example.co.uk:444", Collections.singleton("school.example.co.uk")));
     }
 
+    @Test public void exactHostModeRejectsAllSubdomains() {
+        assertTrue(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://school.example.co.uk/lesson",
+                Collections.singleton("school.example.co.uk"),
+                false));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://www.school.example.co.uk/lesson",
+                Collections.singleton("school.example.co.uk"),
+                false));
+    }
+
+    @Test public void subdomainModeDoesNotAllowLookalikeSuffixes() {
+        assertTrue(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://classroom.school.example.co.uk/",
+                Collections.singleton("school.example.co.uk"),
+                true));
+        assertFalse(GuardianWebsiteAllowlist.isAllowedHttpsNavigation(
+                "https://school.example.co.uk.attacker.test/",
+                Collections.singleton("school.example.co.uk"),
+                true));
+    }
+
     @Test public void rejectsUnsafeConfigurationEntries() {
         assertNull(GuardianWebsiteAllowlist.normalizeDomain("*.example.com"));
         assertNull(GuardianWebsiteAllowlist.normalizeDomain("https://example.com"));
