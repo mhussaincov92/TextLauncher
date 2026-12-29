@@ -109,6 +109,12 @@ public final class Activity extends android.app.Activity implements
         devicePolicy = new GuardianDevicePolicy(this);
         usageStatsReader = new GuardianUsageStatsReader(this);
 
+        // Roll back an interrupted Device Owner transition before exposing
+        // either the child screen or first-run setup.
+        if (guardianPreferences.isPolicyTransitionPending()) {
+            recoverInterruptedPolicyTransition();
+        }
+
         if (guardianPreferences.isFirstRunSetupPending()) {
             startActivity(new Intent(this, ademar.textlauncher.guardian.FirstRunSetupActivity.class));
             finish();
@@ -150,7 +156,8 @@ public final class Activity extends android.app.Activity implements
             registerReceiver(networkFilterStateReceiver, networkFilterIntent);
         }
 
-        if (!guardianPreferences.isParentPinConfigured()) {
+        if (!guardianPreferences.isParentPinConfigured()
+                && !guardianPreferences.isSetupDismissed()) {
             showInitialPinSetup();
         }
     }
@@ -168,12 +175,10 @@ public final class Activity extends android.app.Activity implements
                 }
                 devicePolicy.startLockTaskIfPermitted(this);
             } else {
-                guardianPreferences.setChildModeEnabled(false);
-                GuardianUsageMonitorService.stop(this);
-                boolean recovered = devicePolicy.pauseChildModeForParent(
-                        this, guardianPreferences.getApprovedAppPackages());
-                guardianPreferences.setPolicyRecoveryRequired(!recovered);
-                Toast.makeText(this, R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
+                boolean recovered = restoreNormalChildModePolicies();
+                Toast.makeText(this, recovered
+                        ? R.string.child_mode_policy_failed
+                        : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
             }
         }
         updateUsageStatus();
@@ -535,6 +540,9 @@ public final class Activity extends android.app.Activity implements
         summary.setPadding(0, 0, 0, dp(14));
         root.addView(summary);
 
+        // Always visible near the top once the parent has authenticated.
+        addAdminButton(root, getString(R.string.restore_normal_use), this::confirmRestoreNormalUse);
+
         addAdminButton(root, getString(R.string.choose_approved_apps), this::showApprovedAppsEditor);
         addAdminButton(root, getString(R.string.edit_learning_sites), this::showWebsiteEditor);
         addAdminButton(root, getString(guardianPreferences.isWebsiteSubdomainsAllowed()
@@ -750,32 +758,102 @@ public final class Activity extends android.app.Activity implements
     }
 
     private void pauseChildModeForParent() {
-        if (guardianPreferences == null || !guardianPreferences.isChildModeEnabled()) {
+        if (guardianPreferences == null
+                || (!guardianPreferences.isChildModeEnabled()
+                && !guardianPreferences.isPolicyTransitionPending())) {
             return;
         }
-        guardianPreferences.setChildModeEnabled(false);
-        GuardianUsageMonitorService.stop(this);
-        if (devicePolicy.isDeviceOwner()) {
-            boolean recovered = devicePolicy.pauseChildModeForParent(
-                    this, guardianPreferences.getApprovedAppPackages());
-            guardianPreferences.setPolicyRecoveryRequired(!recovered);
-            if (!recovered) {
-                Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
-            }
-        } else {
-            guardianPreferences.setPolicyRecoveryRequired(true);
+        boolean recovered = restoreNormalChildModePolicies();
+        if (!recovered) {
             Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
         }
     }
 
+    /**
+     * Save the rollback marker before clearing platform policies. A process
+     * death halfway through will be retried on the next app launch.
+     */
+    private boolean restoreNormalChildModePolicies() {
+        boolean journalSaved = guardianPreferences.beginPolicyRecovery();
+        try {
+            GuardianUsageMonitorService.stop(this);
+        } catch (RuntimeException ignored) {
+            // Continue with platform policy rollback if the service is already gone.
+        }
+        stopGuardianNetworkFilterForRecovery();
+
+        boolean policiesCleared = !devicePolicy.isDeviceOwner()
+                || devicePolicy.pauseChildModeForParent(
+                        this, guardianPreferences.getApprovedAppPackages());
+        boolean saved = guardianPreferences.finishPolicyRecovery(
+                journalSaved && policiesCleared);
+        return journalSaved && policiesCleared && saved;
+    }
+
+    private void recoverInterruptedPolicyTransition() {
+        if (!restoreNormalChildModePolicies()) {
+            Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void stopGuardianNetworkFilterForRecovery() {
+        try {
+            String state = GuardianNetworkFilterService.reconcileSavedState(this);
+            if (GuardianNetworkFilterService.STATE_ACTIVE.equals(state)
+                    || GuardianNetworkFilterService.STATE_STARTING.equals(state)
+                    || GuardianNetworkFilterService.STATE_STOPPING.equals(state)) {
+                GuardianNetworkFilterService.requestStop(this);
+            }
+        } catch (RuntimeException ignored) {
+            // Stage 0 has no system-wide routes or DNS, so this cannot black-hole
+            // ordinary traffic from other apps.
+        }
+    }
+
     private void retryPolicyRecovery() {
-        boolean recovered = devicePolicy.pauseChildModeForParent(
-                this, guardianPreferences.getApprovedAppPackages());
-        guardianPreferences.setPolicyRecoveryRequired(!recovered);
+        boolean recovered = restoreNormalChildModePolicies();
         Toast.makeText(this, recovered
                 ? R.string.policy_recovery_succeeded
                 : R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
         showParentSettings();
+    }
+
+    private void confirmRestoreNormalUse() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.restore_normal_use_title)
+                .setMessage(R.string.restore_normal_use_message)
+                .setNegativeButton(R.string.network_filter_cancel, null)
+                .setPositiveButton(R.string.restore_normal_use_confirm,
+                        (dialog, which) -> restoreNormalUse())
+                .show();
+    }
+
+    private void restoreNormalUse() {
+        if (!restoreNormalChildModePolicies()) {
+            Toast.makeText(this, R.string.policy_recovery_failed, Toast.LENGTH_LONG).show();
+            showParentSettings();
+            return;
+        }
+        Toast.makeText(this, R.string.restore_normal_use_done, Toast.LENGTH_LONG).show();
+        openAndroidHomeSettings();
+    }
+
+    private void openAndroidHomeSettings() {
+        try {
+            Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
+            if (homeSettings.resolveActivity(getPackageManager()) != null) {
+                startActivity(homeSettings);
+                return;
+            }
+            Intent generalSettings = new Intent(Settings.ACTION_SETTINGS);
+            if (generalSettings.resolveActivity(getPackageManager()) != null) {
+                startActivity(generalSettings);
+                return;
+            }
+        } catch (RuntimeException ignored) {
+            // Fall through to the existing accessible Settings instruction.
+        }
+        Toast.makeText(this, R.string.setup_home_settings_failed, Toast.LENGTH_LONG).show();
     }
 
     private void startProtectedChildMode() {
@@ -799,27 +877,38 @@ public final class Activity extends android.app.Activity implements
             return;
         }
 
+        // Journal this before the first individual DevicePolicyManager call.
+        if (!guardianPreferences.beginChildModeActivation()) {
+            Toast.makeText(this, R.string.child_mode_policy_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+
         if (!devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {
-            boolean recovered = devicePolicy.pauseChildModeForParent(
-                    this, guardianPreferences.getApprovedAppPackages());
-            guardianPreferences.setPolicyRecoveryRequired(!recovered);
+            boolean recovered = restoreNormalChildModePolicies();
             Toast.makeText(this, recovered
                     ? R.string.child_mode_policy_failed
                     : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
             return;
         }
 
-        guardianPreferences.setChildModeEnabled(true);
+        if (!guardianPreferences.completeChildModeActivation()) {
+            boolean recovered = restoreNormalChildModePolicies();
+            Toast.makeText(this, recovered
+                    ? R.string.child_mode_policy_failed
+                    : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+
         try {
             GuardianUsageMonitorService.start(this);
             bindChildScreen();
-            devicePolicy.startLockTaskIfPermitted(this);
+            if (!devicePolicy.startLockTaskIfPermitted(this)
+                    && devicePolicy.isDeviceOwner()
+                    && !devicePolicy.isPackageAllowedInLockTask(getPackageName())) {
+                throw new IllegalStateException("Little Guardian could not enter the permitted kiosk task");
+            }
         } catch (RuntimeException exception) {
-            guardianPreferences.setChildModeEnabled(false);
-            GuardianUsageMonitorService.stop(this);
-            boolean recovered = devicePolicy.pauseChildModeForParent(
-                    this, guardianPreferences.getApprovedAppPackages());
-            guardianPreferences.setPolicyRecoveryRequired(!recovered);
+            boolean recovered = restoreNormalChildModePolicies();
             Toast.makeText(this, recovered
                     ? R.string.child_mode_start_failed
                     : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();

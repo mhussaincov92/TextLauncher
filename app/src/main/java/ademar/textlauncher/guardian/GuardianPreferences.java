@@ -27,6 +27,8 @@ public final class GuardianPreferences {
     private static final String KEY_WEBSITE_ALLOW_SUBDOMAINS = "website_allow_subdomains";
     private static final String KEY_CHILD_MODE = "child_mode_enabled";
     private static final String KEY_POLICY_RECOVERY_REQUIRED = "policy_recovery_required";
+    private static final String KEY_POLICY_TRANSITION_PENDING = "policy_transition_pending";
+    private static final String KEY_SETUP_DISMISSED = "setup_dismissed";
     private static final String KEY_SETUP_PREPARED = "setup_prepared";
     private static final String KEY_SETUP_BOOT_COUNT = "setup_prepared_boot_count";
     private static final String KEY_SETUP_BOOT_DETECTED = "setup_boot_detected";
@@ -326,6 +328,46 @@ public final class GuardianPreferences {
         preferences.edit().putBoolean(KEY_CHILD_MODE, enabled).apply();
     }
 
+    /** Write-ahead record for multi-call Device Owner policy changes. */
+    public boolean beginChildModeActivation() {
+        return preferences.edit()
+                .putBoolean(KEY_CHILD_MODE, false)
+                .putBoolean(KEY_POLICY_TRANSITION_PENDING, true)
+                .putBoolean(KEY_POLICY_RECOVERY_REQUIRED, true)
+                .commit();
+    }
+
+    /** Publish child mode only after every platform policy has been applied. */
+    public boolean completeChildModeActivation() {
+        return preferences.edit()
+                .putBoolean(KEY_CHILD_MODE, true)
+                .putBoolean(KEY_POLICY_TRANSITION_PENDING, false)
+                .putBoolean(KEY_POLICY_RECOVERY_REQUIRED, false)
+                .commit();
+    }
+
+    /** Write-ahead record for best-effort rollback to ordinary device use. */
+    public boolean beginPolicyRecovery() {
+        return preferences.edit()
+                .putBoolean(KEY_CHILD_MODE, false)
+                .putBoolean(KEY_POLICY_TRANSITION_PENDING, true)
+                .putBoolean(KEY_POLICY_RECOVERY_REQUIRED, true)
+                .commit();
+    }
+
+    /** Failed rollback remains visible for a deliberate parent retry. */
+    public boolean finishPolicyRecovery(boolean recovered) {
+        return preferences.edit()
+                .putBoolean(KEY_CHILD_MODE, false)
+                .putBoolean(KEY_POLICY_TRANSITION_PENDING, false)
+                .putBoolean(KEY_POLICY_RECOVERY_REQUIRED, !recovered)
+                .commit();
+    }
+
+    public boolean isPolicyTransitionPending() {
+        return preferences.getBoolean(KEY_POLICY_TRANSITION_PENDING, false);
+    }
+
     /** True when Android reported that one or more child-mode policies still need recovery. */
     public boolean isPolicyRecoveryRequired() {
         return preferences.getBoolean(KEY_POLICY_RECOVERY_REQUIRED, false);
@@ -336,8 +378,28 @@ public final class GuardianPreferences {
     }
 
     public boolean isFirstRunSetupPending() {
-        return !isSetupCompleted()
+        return !isSetupCompleted() && !isSetupDismissed()
                 && (!isParentPinConfigured() || isSetupPrepared() || isSetupActive());
+    }
+
+    public boolean isSetupDismissed() {
+        return preferences.getBoolean(KEY_SETUP_DISMISSED, false);
+    }
+
+    /** Abandon setup without deleting the PIN or any already-saved parent choices. */
+    public boolean dismissFirstRunSetup() {
+        return preferences.edit()
+                .putBoolean(KEY_SETUP_DISMISSED, true)
+                .putBoolean(KEY_SETUP_PREPARED, false)
+                .putBoolean(KEY_SETUP_BOOT_DETECTED, false)
+                .putBoolean(KEY_SETUP_ACTIVE, false)
+                .putInt(KEY_SETUP_STEP, 0)
+                .remove(KEY_SETUP_BOOT_COUNT)
+                .remove(KEY_SETUP_DRAFT_APPS)
+                .remove(KEY_SETUP_DRAFT_WEBSITES)
+                .remove(KEY_SETUP_DRAFT_DAILY_ENABLED)
+                .remove(KEY_SETUP_DRAFT_DAILY_MINUTES)
+                .commit();
     }
 
     public boolean isSetupPrepared() {
@@ -359,6 +421,7 @@ public final class GuardianPreferences {
     public boolean markSetupPrepared(int bootCount) {
         return preferences.edit()
                 .putBoolean(KEY_SETUP_PREPARED, true)
+                .putBoolean(KEY_SETUP_DISMISSED, false)
                 .putInt(KEY_SETUP_BOOT_COUNT, bootCount)
                 .putBoolean(KEY_SETUP_BOOT_DETECTED, false)
                 .putBoolean(KEY_SETUP_ACTIVE, false)
@@ -473,6 +536,7 @@ public final class GuardianPreferences {
                 .putBoolean(KEY_DAILY_LIMIT_ENABLED, dailyLimitEnabled)
                 .putInt(KEY_DAILY_LIMIT_MINUTES, dailyLimitEnabled ? dailyLimitMinutes : getDailyLimitMinutes())
                 .putBoolean(KEY_SETUP_COMPLETED, true)
+                .putBoolean(KEY_SETUP_DISMISSED, false)
                 .putBoolean(KEY_SETUP_ACTIVE, false)
                 .putInt(KEY_SETUP_STEP, 0)
                 .remove(KEY_SETUP_DRAFT_APPS)
