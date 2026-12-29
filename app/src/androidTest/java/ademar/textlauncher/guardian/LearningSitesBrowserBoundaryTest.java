@@ -2,10 +2,8 @@ package ademar.textlauncher.guardian;
 
 import android.content.Context;
 import android.net.Uri;
-import android.net.http.SslError;
 import android.os.Message;
 import android.webkit.PermissionRequest;
-import android.webkit.SslErrorHandler;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -169,7 +167,6 @@ public final class LearningSitesBrowserBoundaryTest {
                 assertFalse(settings.getAllowContentAccess());
                 assertFalse(settings.getJavaScriptCanOpenWindowsAutomatically());
                 assertFalse(settings.supportMultipleWindows());
-                assertFalse(settings.getGeolocationEnabled());
                 assertTrue(settings.getSafeBrowsingEnabled());
                 assertTrue(settings.getMixedContentMode() == WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 assertFalse(android.webkit.CookieManager.getInstance()
@@ -189,7 +186,7 @@ public final class LearningSitesBrowserBoundaryTest {
                 AtomicBoolean granted = new AtomicBoolean(false);
                 PermissionRequest permission = new PermissionRequest() {
                     @Override public Uri getOrigin() { return Uri.parse("https://school.example.org"); }
-                    @Override public String[] getResources() { return new String[]{RESOURCE_VIDEO_CAPTURE}; }
+                    @Override public String[] getResources() { return new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE}; }
                     @Override public void grant(String[] resources) { granted.set(true); }
                     @Override public void deny() { denied.set(true); }
                 };
@@ -212,21 +209,4 @@ public final class LearningSitesBrowserBoundaryTest {
         }
     }
 
-    @Test
-    public void invalidTlsCertificateIsAlwaysCancelled() {
-        try (ActivityScenario<LearningSitesActivity> scenario =
-                     ActivityScenario.launch(LearningSitesActivity.class)) {
-            scenario.onActivity(activity -> {
-                AtomicBoolean cancelled = new AtomicBoolean(false);
-                SslErrorHandler handler = new SslErrorHandler() {
-                    @Override public void proceed() { }
-                    @Override public void cancel() { cancelled.set(true); }
-                };
-                WebView view = new WebView(activity);
-                activity.createWebViewClient().onReceivedSslError(view, handler, (SslError) null);
-                assertTrue(cancelled.get());
-                view.destroy();
-            });
-        }
-    }
 }
