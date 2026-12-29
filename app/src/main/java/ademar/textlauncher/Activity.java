@@ -94,6 +94,7 @@ public final class Activity extends android.app.Activity implements
     private TextView websiteHoursStatus;
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
+    private boolean childRoleInitialized;
     private static final int NETWORK_FILTER_PERMISSION_REQUEST = 5107;
     private static final int NOTIFICATIONS_PERMISSION_REQUEST = 5108;
     private TextView notificationStatus;
@@ -106,8 +107,25 @@ public final class Activity extends android.app.Activity implements
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         guardianPreferences = new GuardianPreferences(this);
+        GuardianInstallRole.Role installationRole = guardianPreferences.getInstallRole(
+                GuardianInstallRoleNavigation.isCurrentlySelectedAsHome(this));
+        if (installationRole != GuardianInstallRole.Role.CHILD) {
+            GuardianInstallRoleNavigation.launchForRole(this, installationRole);
+            return;
+        }
+        // The parent installation must never be exposed as Android Home.
+        if (!GuardianInstallRoleNavigation.setChildHomeEntryEnabled(this, true)) {
+            Toast.makeText(this, R.string.install_role_home_change_failed,
+                    Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
+
+        // Child-only services and policy helpers are created only after the role
+        // has been resolved as CHILD. Parent Key mode never reaches this code.
         devicePolicy = new GuardianDevicePolicy(this);
         usageStatsReader = new GuardianUsageStatsReader(this);
+        childRoleInitialized = true;
 
         // Roll back an interrupted Device Owner transition before exposing
         // either the child screen or first-run setup. If rollback fails, hold
@@ -171,6 +189,11 @@ public final class Activity extends android.app.Activity implements
     @Override
     protected void onResume() {
         super.onResume();
+        // A role redirect can briefly pass through lifecycle callbacks. Do not
+        // execute any child-only refresh or policy work before Child init.
+        if (!childRoleInitialized) {
+            return;
+        }
         if (!parentMode && guardianPreferences != null
                 && guardianPreferences.isChildModeEnabled() && devicePolicy.isDeviceOwner()) {
             if (devicePolicy.enableChildMode(guardianPreferences.getApprovedAppPackages())) {

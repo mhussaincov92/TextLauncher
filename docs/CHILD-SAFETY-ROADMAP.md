@@ -103,23 +103,25 @@ The installation decision is recorded in [PARENT-KEY-INSTALL-EXPERIENCE.md](PARE
 
 The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
 
-### One-APK installation roles — first data batch
+### One-APK installation roles — first UI and routing batch
 
-- **Implemented in source:** pure role resolution, persisted \`CHILD\` / \`PARENT\` selection, migration of legacy child preference data, and fail-safe handling of unknown stored roles.
-- Existing child preferences or an existing Android Home selection resolves to \`CHILD\`; a genuinely fresh installation with no evidence remains \`UNSELECTED\`.
-- Parent selection is refused if legacy child settings are present, and an explicit role cannot be silently switched.
-- JVM policy tests and Android preference-storage tests have been added. The next automatic CI run must pass before this batch is verified.
-- **Still to implement:** visible first-install role chooser, launcher routing, Parent Key entry screen, and safe component state for keeping Parent mode out of the Home-app resolver. No parent signing or recovery action is available yet.
+- The first role-model batch adds pure role resolution, persisted \`CHILD\` / \`PARENT\` selection, legacy child-preference migration and fail-safe handling of unknown role values.
+- This UI batch adds the accessible first-install role selector, both route paths, and the compact Parent Key placeholder screen.
+- Child role routes to the existing launcher and setup. The existing HOME activity component remains enabled.
+- Parent role disables the child HOME activity component and opens Parent Key through the normal app icon. The role check happens before child Device Policy and Usage Access helper initialisation.
+- Parent-mode boot handling is gated: the boot receiver does not create child setup or VPN state for a Parent installation.
+- Android instrumentation tests cover role-choice accessibility, both routes, Home-component state, existing-PIN migration and the parent boot-receiver guard.
+- The Parent Key screen is only a placeholder. There is no Keystore key, pairing, QR scanner, signed approval, durable replay store or recovery action yet.
+- Automatic CI for the current UI/routing batch must pass before calling it verified. Real TalkBack/SandFly testing remains necessary.
 
-### Next implementation batch: one-APK installation roles
+### Next implementation batch: secure Parent Key identity
 
-1. Add a persisted installation role: `CHILD` or `PARENT`.
-2. On a new install only, present a clearly labelled, accessible choice before child Home setup or Parent Key setup.
-3. Migrate any existing install with child preferences, a parent PIN, setup state or child-role activity history to `CHILD` without showing a role chooser or changing its Home behaviour during upgrade.
-4. Add tests for fresh install choice, upgrade migration, interrupted role selection, role reset, and prevention of accidental role switching.
-5. In `PARENT`, launch only the compact Parent Key screen. Do not start the child launcher, first-run wizard, usage monitor, VPN, Home role, Device Owner or child restrictions. Do not request Usage Access or VPN permissions; request camera permission only when the scanner is opened.
-6. In `CHILD`, retain the existing launcher and setup behaviour. Never create or expose the parent's private signing key in the child role.
-7. Only after role and migration tests pass, add Keystore signing and the supervised pairing flow. Do not connect recovery actions until durable replay storage and lost-parent-phone recovery are ready.
+1. Integrate Android Keystore P-256 key generation in Parent mode only.
+2. Require a fresh supported authentication event for every signature. Detect unsupported authenticator combinations and hardware capabilities; never silently downgrade.
+3. Implement supervised, transcript-bound pairing with an existing child PIN or separately proven recovery credential. Do not trust an arbitrary QR-carried public key.
+4. Store the child-side paired public key and durable anti-replay state. Consume nonce and counter before an authorised action.
+5. Design and test the physically separate lost-parent-phone recovery kit before enabling the parent key as an emergency escape.
+6. Add the accessible QR scanner and connect only the two narrowly scoped recovery actions after all of the above passes.
 
 The same Android APK is the product decision: one download, one package identity, two installation roles. A separate companion-app listing is explicitly out of scope for the first Android release.
 

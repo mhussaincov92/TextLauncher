@@ -56,7 +56,17 @@ The first role-model batch now adds a persisted \`CHILD\` / \`PARENT\` choice an
 - A new Parent selection is refused while legacy child settings exist.
 - A saved role cannot be silently changed through the role-selection method.
 
-This is the data/migration foundation only. The visible role selector, launcher routing, Parent Key screen, component enable/disable behaviour, Keystore and pairing are **not yet wired**. Do not describe the two-role flow as usable until those screens and route tests are complete.
+The visible first-install role selector and initial routing are now added to the feature branch; automatic CI validation is pending.
+
+- \`GuardianInstallRoleActivity\` shows two clearly named choices on a genuinely fresh installation.
+- The Child choice routes into the existing \`Activity\` and its existing setup flow. The existing child Home component is kept enabled.
+- The Parent choice saves the Parent role, disables the child Home activity component, and opens \`ParentKeyActivity\`. The ordinary app icon remains available through the existing launcher entry.
+- The main child \`Activity\` resolves the role before it creates \`GuardianDevicePolicy\` or \`GuardianUsageStatsReader\`. A Parent installation is routed away before those child-only helpers are initialised.
+- The boot receiver now processes child setup and VPN status only for the Child role. Parent-mode boot does not create child setup or VPN preference state.
+- The first Parent Key screen is an honest placeholder. It explains that pairing and signed QR approvals are not available yet; it has no fake scanner or inactive approval controls.
+- Instrumentation tests cover accessible role choices, Child routing, Parent routing/Home-component disabling, legacy-PIN migration without a role chooser, and the Parent boot-receiver guard.
+
+This does **not** implement Keystore signing, supervised pairing, QR scanning, durable replay protection, role reset or lost-parent-phone recovery. Do not enable Device Owner based on this initial Parent Key screen.
 
 ## Pairing and first use
 

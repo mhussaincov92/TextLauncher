@@ -250,4 +250,22 @@
     <string name="setup_finish_needs_usage">You chose a daily app-time limit, but Usage Access is still off. The limit cannot work until you switch it on in Android Settings. You can open settings now or go back and leave the limit off.</string>
     <string name="setup_open_settings_again">Open settings</string>
     <string name="setup_save_failed">Your choices could not be saved. Nothing has been finished. Please try again.</string>
+
+    <string name="install_role_title">How will you use Little Guardian?</string>
+    <string name="install_role_intro">This is one app with two different roles. Choose what this installation is for. Your choice is saved on this device.</string>
+    <string name="install_role_child_title">Child\'s device</string>
+    <string name="install_role_child_description">Set up a simpler home screen for a child. A parent can choose approved apps and learning websites, set time limits and manage this device. The setup will explain each Android permission before asking for it.</string>
+    <string name="install_role_child_button">Set up this device for a child</string>
+    <string name="install_role_parent_title">Parent\'s phone</string>
+    <string name="install_role_parent_description">Use this phone as the parent\'s separate key. It will not become the Home app, run child-mode controls, monitor app use or start the test VPN. It will eventually scan and approve one-use requests from a child\'s device.</string>
+    <string name="install_role_parent_button">Use this phone as a parent key</string>
+    <string name="install_role_privacy_note">The parent and child roles work locally. No account or cloud service is required. The parent key and QR approval features are still being built and tested.</string>
+    <string name="install_role_save_failed">Little Guardian could not save this role. No role change has been made. Please try again.</string>
+    <string name="install_role_home_change_failed">Android could not safely change the Home app entry for this role. The role has not been opened. Choose your normal Home app in Android Settings and try again.</string>
+    <string name="install_role_open_failed">Little Guardian could not open the selected screen. Reopen the app and try again.</string>
+    <string name="parent_key_title">Little Guardian Parent Key</string>
+    <string name="parent_key_status">This phone is in Parent\'s phone mode. It is not Little Guardian\'s Home app. Child-mode restrictions, usage monitoring and the test VPN are not started here. Secure pairing and signed QR approvals are not available in this build yet. Do not rely on this screen to recover a child\'s device until pairing is completed and tested.</string>
+    <string name="parent_key_next_stage">Next stage: secure pairing, parent authentication for each approval and offline QR exchange. No internet connection or cloud account is planned.</string>
+    <string name="parent_key_home_warning_title">Parent Key needs the normal Home app</string>
+    <string name="parent_key_home_warning_message">Android would not let Little Guardian remove its child launcher entry. No child controls have been started. Open Android Home settings and choose your usual launcher before using Parent Key mode.</string>
 </resources>

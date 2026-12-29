@@ -56,6 +56,16 @@
         </activity>
 
         <activity
+            android:name=".guardian.GuardianInstallRoleActivity"
+            android:exported="false"
+            android:label="@string/install_role_title" />
+
+        <activity
+            android:name=".guardian.ParentKeyActivity"
+            android:exported="false"
+            android:label="@string/parent_key_title" />
+
+        <activity
             android:name=".guardian.FirstRunSetupActivity"
             android:exported="false"
             android:label="@string/setup_app_name"
