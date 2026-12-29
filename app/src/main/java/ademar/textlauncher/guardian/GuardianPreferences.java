@@ -89,13 +89,15 @@ public final class GuardianPreferences {
         if (role == null || role == GuardianInstallRole.Role.UNSELECTED) {
             return false;
         }
+        // Check legacy state before trusting a previously stored Parent
+        // marker. A contradictory Parent marker must never bless child data.
+        if (role == GuardianInstallRole.Role.PARENT && hasLegacyChildData()) {
+            return false;
+        }
         String stored = preferences.getString(KEY_INSTALL_ROLE, null);
         if (GuardianInstallRole.Role.CHILD.getStoredValue().equals(stored)
                 || GuardianInstallRole.Role.PARENT.getStoredValue().equals(stored)) {
             return stored.equals(role.getStoredValue());
-        }
-        if (role == GuardianInstallRole.Role.PARENT && hasLegacyChildData()) {
-            return false;
         }
         return preferences.edit()
                 .putString(KEY_INSTALL_ROLE, role.getStoredValue())

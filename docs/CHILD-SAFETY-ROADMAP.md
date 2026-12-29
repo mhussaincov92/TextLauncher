@@ -105,7 +105,7 @@ The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTO
 
 ### One-APK installation roles — first UI and routing batch
 
-- The first role-model batch adds pure role resolution, persisted `CHILD` / `PARENT` selection, legacy child-preference migration and fail-safe handling of unknown role values. Home-based migration distinguishes a genuinely fresh install from an upgraded legacy install using Android package timestamps, so selecting Little Guardian as Home before first launch does not skip the role chooser.
+- The first role-model batch adds pure role resolution, persisted `CHILD` / `PARENT` selection, legacy child-preference migration and fail-safe handling of unknown role values. Home-based migration distinguishes a genuinely fresh install from an upgraded legacy install using Android package timestamps, so selecting Little Guardian as Home before first launch does not skip the role chooser. A conflicting `PARENT` marker can never override legacy Child settings.
 - This UI batch adds the accessible first-install role selector, both route paths, and the compact Parent Key placeholder screen.
 - Child role routes to the existing launcher and setup. The existing HOME activity component remains enabled.
 - Parent role disables the child HOME activity component and opens Parent Key through the normal app icon. The role check happens before child Device Policy and Usage Access helper initialisation.

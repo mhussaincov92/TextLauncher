@@ -73,6 +73,20 @@ public final class GuardianInstallRoleStorageTest {
     }
 
     @Test
+    public void conflictingParentMarkerAndLegacyChildSettingsResolveToChild() {
+        preferences.setParentPin("246810");
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("installation_role", "parent").commit();
+        assertTrue(saved);
+
+        assertEquals(GuardianInstallRole.Role.CHILD, preferences.getInstallRole(false));
+        assertFalse(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        assertEquals(GuardianInstallRole.Role.CHILD,
+                new GuardianPreferences(context).getInstallRole(false));
+    }
+
+    @Test
     public void selectedRoleCannotBeSilentlySwitched() {
         assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
         assertFalse(preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));

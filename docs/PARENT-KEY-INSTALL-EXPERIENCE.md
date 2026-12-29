@@ -51,7 +51,7 @@ The first role-model batch adds a persisted `CHILD` / `PARENT` choice and a pure
 
 - An installation with existing child preferences migrates to \`CHILD\`.
 - An existing installation already selected as the Android Home app migrates to `CHILD` when package metadata shows it has been updated since its original install, even if its preference file is empty. A genuinely fresh install still receives the role selector even if someone selects it as Home before first launch. If Android cannot report the install timestamps, migration fails safe to `CHILD`.
-- An explicit stored role is preserved.
+- A consistent explicit stored role is preserved. If a `PARENT` marker conflicts with legacy child settings, the resolver fails safe to `CHILD`.
 - Missing or damaged role data never silently becomes \`PARENT\`.
 - A new Parent selection is refused while legacy child settings exist.
 - A saved role cannot be silently changed through the role-selection method.

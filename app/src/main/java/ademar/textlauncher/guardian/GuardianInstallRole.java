@@ -46,8 +46,9 @@ public final class GuardianInstallRole {
     }
 
     /**
-     * Explicit valid choices win. Otherwise, any legacy child data or current
-     * Home selection migrates the installation to CHILD. Only a genuinely new
+     * An explicit Child choice wins. Legacy child data always resolves to CHILD,
+     * even if a conflicting Parent marker is present. Otherwise, an explicit
+     * Parent choice wins, and an upgraded Home selection migrates to CHILD. Only a genuinely new
      * installation with no child evidence is offered the role selector.
      */
     public static Role resolve(String storedValue, boolean legacyChildData,
@@ -55,10 +56,16 @@ public final class GuardianInstallRole {
         if (STORED_CHILD.equals(storedValue)) {
             return Role.CHILD;
         }
+        // Legacy child settings are stronger evidence than a conflicting or
+        // corrupted Parent marker. Parent selection is never valid on top of
+        // an installation that already contains child-control state.
+        if (legacyChildData) {
+            return Role.CHILD;
+        }
         if (STORED_PARENT.equals(storedValue)) {
             return Role.PARENT;
         }
-        if (legacyChildData || currentlySelectedAsHome) {
+        if (currentlySelectedAsHome) {
             return Role.CHILD;
         }
         return Role.UNSELECTED;

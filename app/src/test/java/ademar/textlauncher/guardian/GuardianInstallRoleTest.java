@@ -72,6 +72,12 @@ public final class GuardianInstallRoleTest {
     @Test
     public void explicitParentRoleIsNotOverwrittenByHomeEvidence() {
         assertEquals(GuardianInstallRole.Role.PARENT,
+                GuardianInstallRole.resolve("parent", false, true));
+    }
+
+    @Test
+    public void conflictingParentRoleWithLegacyChildDataFailsSafeToChild() {
+        assertEquals(GuardianInstallRole.Role.CHILD,
                 GuardianInstallRole.resolve("parent", true, true));
     }
 }
