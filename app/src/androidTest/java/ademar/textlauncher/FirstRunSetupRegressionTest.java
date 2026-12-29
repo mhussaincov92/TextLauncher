@@ -84,7 +84,7 @@ public final class FirstRunSetupRegressionTest {
         SystemClock.sleep(250L);
     }
 
-    private Matcher<View> hasFieldErrorText(String expectedError) {
+    private Matcher<View> withErrorText(String expectedError) {
         return new TypeSafeMatcher<View>() {
             @Override
             protected boolean matchesSafely(View view) {
