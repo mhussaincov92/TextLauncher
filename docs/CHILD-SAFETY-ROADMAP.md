@@ -101,7 +101,7 @@ Validation state: the recovery work is now covered by successful automatic workf
 
 The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
 
-- Protocol v1 defines a 90-second, nonce-based challenge and a signed response bound to one installation, one action and one monotonically increasing counter.
+- Protocol v1 defines a 90-second, nonce-based challenge timed against the child device's monotonic elapsed clock (not editable wall time), and a signed response bound to one installation, one action and one monotonically increasing counter.
 - Its initial allowlist is deliberately narrow: forgotten-PIN reset and Little Guardian's own Restore normal phone use operation. The PIN is entered on the child device; it never travels in the QR.
 - P-256 ECDSA/SHA-256 signs the complete canonical challenge. The code rejects another curve, malformed or unknown protocol versions, unknown actions, expired requests, signatures from a different parent key, and approvals for a different challenge.
 - Replay protection is specified as a synchronous durable commit that must occur before an action. The Java core exposes a fail-closed \`ReplayGuard\` contract; the test guard is deliberately in-memory and is not production storage.

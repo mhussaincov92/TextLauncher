@@ -16,7 +16,7 @@ Neither action removes Android Device Owner registration. That remains a separat
 ## Challenge and approval exchange
 
 1. The child device creates a fresh 128-bit installation ID (random and persisted locally), a 256-bit cryptographic nonce, and a monotonically increasing counter. It selects exactly one action.
-2. It encodes a canonical version-1 challenge QR beginning \`LGPKC1:\`. The challenge is valid for 90 seconds.
+2. It encodes a canonical version-1 challenge QR beginning \`LGPKC1:\`. The challenge is valid for 90 seconds. Both issue and expiry values use the child device's monotonic `SystemClock.elapsedRealtime()` clock, not editable wall-clock time. The companion only signs the request; the child decides whether it is still valid. Clear any active challenge on boot and never resume a pre-reboot challenge.
 3. The parent app scans the challenge and displays the child installation identity and exact requested action in readable text and speech. It must not approve merely because a QR was recognised.
 4. The parent authenticates locally, then signs the complete canonical challenge using its paired P-256 ECDSA private key. Android integration must keep that key non-exportable in Android Keystore and require a fresh user-authentication event for each approval.
 5. The parent app displays a one-use response QR beginning \`LGPKA1:\`.
@@ -38,8 +38,8 @@ Challenge payload (79 bytes):
 | Installation ID | 16 | Random per-installation identifier |
 | Nonce | 32 | Fresh cryptographic random value, not all zero |
 | Counter | 8 | Positive, increasing per paired installation |
-| Issued time | 8 | Unix milliseconds |
-| Expiry time | 8 | Exactly issued time + 90 seconds |
+| Issued time | 8 | Child-device monotonic elapsed-realtime milliseconds |
+| Expiry time | 8 | Exactly issued time + 90 seconds on the same monotonic clock |
 | Action | 1 | 1 = reset parent PIN; 2 = restore normal use |
 
 The approval envelope contains magic \`LGPA\`, version 1, the exact 79-byte challenge payload, and a length-prefixed ECDSA signature. The signature input is the fixed domain separator \`LittleGuardian.ParentKey.Approval.v1|\` followed by the exact challenge payload, using \`SHA256withECDSA\` on NIST P-256 (\`secp256r1\`).

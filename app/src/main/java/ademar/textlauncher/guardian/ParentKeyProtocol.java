@@ -29,7 +29,6 @@ public final class ParentKeyProtocol {
     public static final int DEVICE_ID_LENGTH = 16;
     public static final int NONCE_LENGTH = 32;
     public static final long LIFETIME_MILLIS = 90_000L;
-    private static final long CLOCK_SKEW_MILLIS = 120_000L;
     private static final int PAYLOAD_LENGTH = 79;
     private static final int MAX_QR_LENGTH = 512;
     private static final byte[] CHALLENGE_MAGIC = {'L', 'G', 'P', 'C'};
@@ -170,8 +169,9 @@ public final class ParentKeyProtocol {
         if (expected == null || pairedParentKey == null || replayGuard == null) {
             throw new IllegalArgumentException("Challenge, paired key and replay guard required");
         }
-        if (nowMillis <= 0 || nowMillis < expected.issuedAt - CLOCK_SKEW_MILLIS
-                || nowMillis > expected.expiresAt) {
+        // nowMillis must come from the CHILD device's SystemClock.elapsedRealtime().
+        // A wall clock can be changed by the user and must never extend this approval window.
+        if (nowMillis <= 0 || nowMillis < expected.issuedAt || nowMillis > expected.expiresAt) {
             throw new GeneralSecurityException("Challenge expired or not yet valid");
         }
         if (!isP256(pairedParentKey)) {

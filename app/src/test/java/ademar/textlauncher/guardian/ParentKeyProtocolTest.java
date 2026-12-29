@@ -104,6 +104,17 @@ public final class ParentKeyProtocolTest {
         assertEquals(0, guard.consumed.size());
     }
 
+
+    @Test
+    public void challengeCannotBeUsedBeforeItsMonotonicIssueTime() throws Exception {
+        String approval = ParentKeyProtocol.createApprovalQr(challenge, parent.getPrivate());
+        MemoryReplayGuard guard = new MemoryReplayGuard();
+        assertThrows(GeneralSecurityException.class, () ->
+                ParentKeyProtocol.authorize(approval, challenge, parent.getPublic(),
+                        NOW - 1L, guard));
+        assertEquals(0, guard.consumed.size());
+    }
+
     @Test
     public void alteredSignatureIsRejected() throws Exception {
         String approval = ParentKeyProtocol.createApprovalQr(challenge, parent.getPrivate());
