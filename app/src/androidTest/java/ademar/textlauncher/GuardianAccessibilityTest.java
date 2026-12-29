@@ -373,7 +373,7 @@ public final class GuardianAccessibilityTest {
         Intent intent = new Intent(VpnService.SERVICE_INTERFACE)
                 .setPackage(context.getPackageName());
         ResolveInfo resolved = context.getPackageManager().resolveService(intent,
-                PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_META_DATA);
+                PackageManager.GET_META_DATA);
 
         assertEquals("Active-VPN detection requires ACCESS_NETWORK_STATE in the APK",
                 PackageManager.PERMISSION_GRANTED,
