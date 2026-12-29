@@ -112,7 +112,8 @@ The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTO
 - Parent-mode boot handling is gated: the boot receiver does not create child setup or VPN state for a Parent installation.
 - Android instrumentation tests cover role-choice accessibility, Child and Parent selection, app-icon re-entry for fresh and Parent installations, Home-component state, existing-PIN migration, conflicting Parent/Child storage and the parent boot-receiver guard.
 - The Parent Key screen is only a placeholder. There is no Keystore key, pairing, QR scanner, signed approval, durable replay store or recovery action yet.
-- Automatic CI for the current UI/routing batch must pass before calling it verified. Real TalkBack/SandFly testing remains necessary.
+- Automatic CI for the role selector, expanded adversarial role-storage tests and wrong-typed preference handling passed in runs #95–#97. Run #96 passed 80/80 Android 12 instrumentation tests at both default and 1.3× font scale; run #97 passed 83/83 at both scales. Build, JVM tests, instrumentation reports and debug APK uploads all succeeded.
+- Direct-launch tests are the next regression batch: deliberately open the Child Home Activity while Parent is selected or while the role is unselected, and recreate Parent Key to verify its role and Home-component isolation. Real TalkBack/SandFly/eSpeak-NG checks on hardware remain necessary.
 
 ### Next implementation batch: secure Parent Key identity
 

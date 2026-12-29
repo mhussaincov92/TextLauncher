@@ -44,6 +44,13 @@ public final class GuardianInstallRoleEntryPointTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    private void launchChildHomeDirectly() {
+        Intent launch = new Intent(context, Activity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(launch);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
     @Before
     public void resetInstallState() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -105,6 +112,57 @@ public final class GuardianInstallRoleEntryPointTest {
                 packageManager.getComponentEnabledSetting(childHomeComponent));
         assertTrue("Parent Key must retain the normal app-icon entry point",
                 packageManager.getLaunchIntentForPackage(context.getPackageName()) != null);
+    }
+
+    @Test
+    public void directChildHomeLaunchInParentRoleRedirectsBeforeChildStateIsCreated() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        // Simulate another Android component restoring or enabling the Home
+        // entry. An explicit launch must still pass through the role gate.
+        packageManager.setComponentEnabledSetting(childHomeComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, PackageManager.DONT_KILL_APP);
+
+        launchChildHomeDirectly();
+
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(childHomeComponent));
+        java.util.Map<String, ?> stored = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE).getAll();
+        assertEquals("A direct Child Home launch must not create Child-mode state",
+                1, stored.size());
+        assertEquals("parent", stored.get("installation_role"));
+    }
+
+    @Test
+    public void directChildHomeLaunchOnUnselectedInstallShowsRoleChooser() {
+        packageManager.setComponentEnabledSetting(childHomeComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+
+        launchChildHomeDirectly();
+
+        onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+        onView(withText(R.string.parent_key_status)).check(doesNotExist());
+        assertTrue("The direct launch must not create setup or policy preferences",
+                context.getSharedPreferences(
+                        "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().isEmpty());
+    }
+
+    @Test
+    public void parentKeyRemainsIsolatedAfterActivityRecreation() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+
+        try (ActivityScenario<ParentKeyActivity> scenario =
+                     ActivityScenario.launch(ParentKeyActivity.class)) {
+            onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+            scenario.recreate();
+            onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+            assertEquals(GuardianInstallRole.Role.PARENT,
+                    new GuardianPreferences(context).getInstallRole(false));
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    packageManager.getComponentEnabledSetting(childHomeComponent));
+        }
     }
 
     @Test

@@ -82,6 +82,9 @@ These checks protect the one-APK / two-role boundary independently of the Child-
 - [ ] Re-entering from the ordinary app icon preserves the selected role: Child opens Child mode; Parent opens Parent Key while the Child Home component remains disabled.
 - [ ] Parent and unselected installations ignore boot-completed and unrelated broadcasts without creating Child setup, monitoring or VPN state.
 - [ ] Parent Key remains isolated if the Child Home activity is launched or restored through an unexpected route; it must not initialise child policy or Usage Access helpers.
+- [ ] Explicitly launch the Child Home activity while Parent is selected and after re-enabling its manifest component; it must route to Parent Key before creating Child state.
+- [ ] Explicitly launch the Child Home activity while the role is unselected; it must route to the role chooser and leave child policy/setup state untouched.
+- [ ] Recreate Parent Key during its foreground lifecycle; it must retain the Parent role and keep the Child Home component disabled.
 - [ ] Repeat role-choice keyboard, TalkBack/SandFly and 1.3× text-scale checks. The off-screen Parent choice must remain reachable through normal scrolling; do not weaken visibility, focus or clickability assertions.
 
 ## Release gate
