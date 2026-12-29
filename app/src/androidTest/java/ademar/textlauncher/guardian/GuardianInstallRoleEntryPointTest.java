@@ -136,8 +136,10 @@ public final class GuardianInstallRoleEntryPointTest {
 
     @Test
     public void directChildHomeLaunchOnUnselectedInstallShowsRoleChooser() {
-        packageManager.setComponentEnabledSetting(childHomeComponent,
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        // A fresh installation keeps the Home activity enabled until a role is
+        // selected. Exercise that real state: an explicit launch must reach the
+        // activity role gate and then show the selector.
+        assertTrue(GuardianInstallRoleNavigation.isChildHomeEntryEnabled(context));
 
         launchChildHomeDirectly();
 
