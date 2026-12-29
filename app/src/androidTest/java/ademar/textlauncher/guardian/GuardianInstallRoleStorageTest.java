@@ -101,6 +101,25 @@ public final class GuardianInstallRoleStorageTest {
     }
 
     @Test
+    public void unknownRoleWithoutLegacyChildHistoryRemainsUnselected() {
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("installation_role", "damaged-value").commit();
+        assertTrue(saved);
+
+        assertEquals(GuardianInstallRole.Role.UNSELECTED,
+                preferences.getInstallRole(false));
+    }
+
+    @Test
+    public void nonPinChildConfigurationAlsoPreventsParentSelection() {
+        preferences.setDailyTimeLimitEnabled(true);
+
+        assertFalse(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        assertEquals(GuardianInstallRole.Role.CHILD, preferences.getInstallRole(false));
+    }
+
+    @Test
     public void corruptedRoleWithLegacyChildDataFailsSafeToChild() {
         preferences.setParentPin("246810");
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)

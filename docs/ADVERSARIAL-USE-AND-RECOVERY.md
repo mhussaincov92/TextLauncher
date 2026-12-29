@@ -72,6 +72,18 @@ Stop the VPN from Parent controls or its notification, or revoke it in Android V
 - [ ] Repeat parent recovery with TalkBack/SandFly and eSpeak-NG. No control depends on sight, a gesture-only shortcut, or a timed toast.
 - [ ] Repeat on Android 9 (S4 mini / Pixel Experience), Android 12 emulator, and Android 16 (Moto G55). Record ROM-specific differences.
 
+## Installation-role adversarial checks
+
+These checks protect the one-APK / two-role boundary independently of the Child-mode recovery tests:
+
+- [ ] Corrupt or unknown role data on a genuinely fresh installation returns to the explicit role chooser; it never silently selects Parent.
+- [ ] A stored Parent marker combined with any legacy Child preference resolves to Child and cannot be recommitted as Parent.
+- [ ] Opening the role-selector activity again after choosing Parent returns to Parent Key; it cannot silently switch the installation to Child or expose the Child Home entry.
+- [ ] Re-entering from the ordinary app icon preserves the selected role: Child opens Child mode; Parent opens Parent Key while the Child Home component remains disabled.
+- [ ] Parent and unselected installations ignore boot-completed and unrelated broadcasts without creating Child setup, monitoring or VPN state.
+- [ ] Parent Key remains isolated if the Child Home activity is launched or restored through an unexpected route; it must not initialise child policy or Usage Access helpers.
+- [ ] Repeat role-choice keyboard, TalkBack/SandFly and 1.3× text-scale checks. The off-screen Parent choice must remain reachable through normal scrolling; do not weaken visibility, focus or clickability assertions.
+
 ## Release gate
 
 Do not add always-on VPN, default routes, DNS interception, VPN lockdown, Safe Boot restrictions, or more restrictive system UI settings until the corresponding fallback has a repeatable test and a verified physical-device escape. Device Owner remains a lab-only experiment until the forgotten-PIN / deprovisioning path exists.

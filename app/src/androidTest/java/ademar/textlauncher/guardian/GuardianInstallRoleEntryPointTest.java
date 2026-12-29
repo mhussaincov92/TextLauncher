@@ -149,6 +149,72 @@ public final class GuardianInstallRoleEntryPointTest {
     }
 
     @Test
+    public void parentRoleBootReceiverIgnoresUnrelatedBroadcast() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        new GuardianBootReceiver().onReceive(context,
+                new Intent(Intent.ACTION_PACKAGE_ADDED));
+
+        java.util.Map<String, ?> stored = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE).getAll();
+        assertEquals(1, stored.size());
+        assertEquals("parent", stored.get("installation_role"));
+    }
+
+    @Test
+    public void unselectedInstallationBootDoesNotCreateChildState() {
+        packageManager.setComponentEnabledSetting(childHomeComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+        new GuardianBootReceiver().onReceive(context,
+                new Intent(Intent.ACTION_BOOT_COMPLETED));
+
+        assertTrue("An unselected installation must not gain Child setup or VPN state",
+                context.getSharedPreferences(
+                        "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().isEmpty());
+    }
+
+    @Test
+    public void unknownRoleWithoutLegacyDataReturnsToRoleChooser() {
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("installation_role", "damaged-value").commit();
+        assertTrue(saved);
+
+        launchAppIcon();
+
+        onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+        onView(withText(R.string.parent_key_status)).check(doesNotExist());
+    }
+
+    @Test
+    public void reopeningRoleSelectorCannotSwitchAnExistingParentInstall() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+
+        try (ActivityScenario<GuardianInstallRoleActivity> scenario =
+                     ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
+            onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+            onView(withText(R.string.install_role_title)).check(doesNotExist());
+            assertEquals(GuardianInstallRole.Role.PARENT,
+                    new GuardianPreferences(context).getInstallRole(false));
+            assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    packageManager.getComponentEnabledSetting(childHomeComponent));
+        }
+    }
+
+    @Test
+    public void childRoleAppIconEntryPointStaysInChildMode() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
+
+        launchAppIcon();
+
+        onView(withText(R.string.install_role_title)).check(doesNotExist());
+        onView(withText(R.string.parent_key_status)).check(doesNotExist());
+        assertTrue(GuardianInstallRoleNavigation.isChildHomeEntryEnabled(context));
+        assertEquals(GuardianInstallRole.Role.CHILD,
+                new GuardianPreferences(context).getInstallRole(false));
+    }
+
+    @Test
     public void existingChildPinMigratesDirectlyToChildWithoutRoleChooser() {
         preferences.setParentPin("246810");
         try (ActivityScenario<GuardianInstallRoleActivity> scenario =
