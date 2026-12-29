@@ -39,6 +39,7 @@ public final class FirstRunSetupActivity extends Activity {
 
     private GuardianPreferences preferences;
     private GuardianUsageStatsReader usageStats;
+    private boolean refreshWhenResumed;
     private EditText pinField, pinConfirmField, websitesField, minutesField;
     private CheckBox dailyLimitCheck;
     private Button usageSettingsButton;
@@ -64,7 +65,8 @@ public final class FirstRunSetupActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (preferences != null) {
+        if (preferences != null && refreshWhenResumed) {
+            refreshWhenResumed = false;
             refreshStage();
             render();
         }
@@ -110,10 +112,12 @@ public final class FirstRunSetupActivity extends Activity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 RoleManager manager = getSystemService(RoleManager.class);
                 if (manager != null && manager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                    refreshWhenResumed = true;
                     startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_HOME), HOME_REQUEST);
                     return;
                 }
             }
+            refreshWhenResumed = true;
             startActivityForResult(new Intent(Settings.ACTION_HOME_SETTINGS), HOME_REQUEST);
         } catch (RuntimeException exception) {
             Toast.makeText(this, R.string.setup_home_settings_failed, Toast.LENGTH_LONG).show();
@@ -147,6 +151,7 @@ public final class FirstRunSetupActivity extends Activity {
         body(content, R.string.setup_ready_message);
         if (readBootCount() < 0) body(content, R.string.setup_boot_not_detected);
         LinearLayout actions = vertical();
+        button(actions, R.string.setup_choose_home, this::chooseHome);
         button(actions, R.string.setup_how_restart, () ->
                 new AlertDialog.Builder(this)
                         .setTitle(R.string.setup_how_restart)
@@ -510,6 +515,7 @@ public final class FirstRunSetupActivity extends Activity {
 
     private void openAccessibility() {
         try {
+            refreshWhenResumed = true;
             startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
         } catch (RuntimeException exception) {
             Toast.makeText(this, R.string.open_system_settings_failed, Toast.LENGTH_LONG).show();
@@ -522,6 +528,7 @@ public final class FirstRunSetupActivity extends Activity {
                 .setMessage(R.string.setup_usage_access_explain)
                 .setPositiveButton(R.string.setup_open_settings_again, (dialog, which) -> {
                     try {
+                        refreshWhenResumed = true;
                         startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));
                     } catch (RuntimeException exception) {
                         Toast.makeText(this, R.string.open_usage_access_failed, Toast.LENGTH_LONG).show();
