@@ -261,6 +261,57 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
+    public void setupCancellationIsAccessibleAndPreservesParentPin() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        assertTrue(preferences.isParentPinConfigured());
+        preferences.markSetupPrepared(100);
+        preferences.markSetupBootDetected();
+        assertTrue(preferences.activateSetupAfterBoot(100));
+        preferences.setSetupDraftWebsites("school.example.org");
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_cancel_setup))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable(), isFocusable())))
+                    .perform(click());
+            onView(withText(R.string.setup_cancel_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_cancel_message)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_cancel_confirm)).perform(click());
+        }
+
+        GuardianPreferences afterCancel = new GuardianPreferences(context);
+        assertTrue("Cancellation should be persisted", afterCancel.isSetupDismissed());
+        assertTrue("The existing PIN must remain valid", afterCancel.verifyParentPin(TEST_PARENT_PIN));
+        assertTrue("The unfinished website draft must be discarded",
+                afterCancel.getSetupDraftWebsites().isEmpty());
+    }
+
+    @Test
+    public void parentCanReviewAndCancelNormalUseRecoveryDialog() {
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(R.id.open_parent_controls)).perform(click());
+            onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
+            onView(withText(R.string.unlock)).perform(click());
+
+            onView(withText(R.string.restore_normal_use))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable(), isFocusable())))
+                    .perform(click());
+            onView(withText(R.string.restore_normal_use_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.restore_normal_use_message)).check(matches(isDisplayed()));
+            onView(withText(R.string.network_filter_cancel)).perform(click());
+
+            onView(withText(R.string.restore_normal_use))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
     public void parentControlsExposeAccessibilityAndSpeechSettings() {
         AccessibilityChecks.enable().setRunChecksFromRootView(true);
 
