@@ -51,6 +51,13 @@ public final class GuardianInstallRoleEntryPointTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    private void launchParentKeyDirectly() {
+        Intent launch = new Intent(context, ParentKeyActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(launch);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
+
     @Before
     public void resetInstallState() {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -165,6 +172,78 @@ public final class GuardianInstallRoleEntryPointTest {
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
                     packageManager.getComponentEnabledSetting(childHomeComponent));
         }
+    }
+
+    @Test
+    public void directParentKeyLaunchInChildRoleRedirectsToChildMode() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
+        assertTrue(preferences.dismissFirstRunSetup());
+
+        launchParentKeyDirectly();
+
+        onView(withText(R.string.parent_key_status)).check(doesNotExist());
+        onView(withText(R.string.install_role_title)).check(doesNotExist());
+        assertEquals(GuardianInstallRole.Role.CHILD,
+                new GuardianPreferences(context).getInstallRole(false));
+        assertTrue(GuardianInstallRoleNavigation.isChildHomeEntryEnabled(context));
+    }
+
+    @Test
+    public void directParentKeyLaunchOnUnselectedInstallShowsRoleChooser() {
+        launchParentKeyDirectly();
+
+        onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+        onView(withText(R.string.parent_key_status)).check(doesNotExist());
+        assertTrue("Parent Key entry must not choose a role on behalf of the user",
+                context.getSharedPreferences(
+                        "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().isEmpty());
+    }
+
+    @Test
+    public void unselectedRoleChooserSurvivesActivityRecreation() {
+        try (ActivityScenario<GuardianInstallRoleActivity> scenario =
+                     ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
+            onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+            scenario.recreate();
+            onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.install_role_child_button)).check(matches(isDisplayed()));
+            onView(withText(R.string.install_role_parent_button))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+            assertEquals(GuardianInstallRole.Role.UNSELECTED,
+                    preferences.getInstallRole(false));
+        }
+    }
+
+    @Test
+    public void childModeSurvivesActivityRecreationWithoutChangingRole() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
+        assertTrue(preferences.dismissFirstRunSetup());
+
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            scenario.recreate();
+            onView(withText(R.string.parent_key_status)).check(doesNotExist());
+            onView(withText(R.string.install_role_title)).check(doesNotExist());
+            assertEquals(GuardianInstallRole.Role.CHILD,
+                    new GuardianPreferences(context).getInstallRole(false));
+            assertTrue(GuardianInstallRoleNavigation.isChildHomeEntryEnabled(context));
+        }
+    }
+
+    @Test
+    public void repeatedParentAppIconLaunchesKeepParentModeAndHomeDisabled() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+
+        launchAppIcon();
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+        launchAppIcon();
+
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+        assertEquals(GuardianInstallRole.Role.PARENT,
+                new GuardianPreferences(context).getInstallRole(false));
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(childHomeComponent));
     }
 
     @Test
