@@ -93,6 +93,19 @@ Current recovery changes on this branch:
 - Setup preparation, restart guidance, and the wizard welcome page now provide a confirmed cancel route. It clears the setup boot trigger and drafts, keeps the existing PIN, and opens Android Home settings.
 - Device Owner Lock Task now retains the Android Global Actions power menu. Child-mode policy must not suppress the physical power-off/restart route.
 
-Validation state: commits 81657c7, 3869440, and e7af7ff have been pushed to this feature branch. Their automatic Actions runs must pass before these changes are called verified. Action #75's notification Stop test passed; its force-stop test killed the in-process instrumentation runner itself, so that test was removed and actual host-driven / physical-device force-stop recovery remains a required acceptance check.
+Validation state: the recovery work is now covered by successful automatic workflow run #84 on commit \`23a48d5\`. The Android 12 emulator passed all 55 instrumentation tests at the default font scale and all 55 again at font scale 1.3. The build also uploaded the debug APK and instrumentation reports. The force-stop acceptance check remains host-driven / physical-device work because an in-process instrumentation test cannot force-stop its own runner.
 
-**Important blocker:** the in-app recovery button still requires the parent's PIN. There is no independent offline recovery credential yet. Do not provision Device Owner on an everyday family device until a separate, parent-held recovery method is designed and physically tested. The ordinary preview mode remains the safe test mode for the S4 mini and Moto G55 until then.
+**Important blocker:** the in-app recovery button still requires the parent's PIN. There is no independent offline recovery credential connected to the app yet. Do not provision Device Owner on an everyday family device until a separate, parent-held recovery method is implemented and physically tested. The ordinary preview mode remains the safe test mode for the S4 mini and Moto G55 until then.
+
+## Parent-held offline recovery key — current next development area
+
+The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
+
+- Protocol v1 defines a 90-second, nonce-based challenge and a signed response bound to one installation, one action and one monotonically increasing counter.
+- Its initial allowlist is deliberately narrow: forgotten-PIN reset and Little Guardian's own Restore normal phone use operation. The PIN is entered on the child device; it never travels in the QR.
+- P-256 ECDSA/SHA-256 signs the complete canonical challenge. The code rejects another curve, malformed or unknown protocol versions, unknown actions, expired requests, signatures from a different parent key, and approvals for a different challenge.
+- Replay protection is specified as a synchronous durable commit that must occur before an action. The Java core exposes a fail-closed \`ReplayGuard\` contract; the test guard is deliberately in-memory and is not production storage.
+- The current change adds the pure-Java wire-format/signature core and unit tests only. It does not add a companion app, Android Keystore adapter, supervised pairing, persistent replay store, QR camera, or recovery UI.
+- Next: integrate the parent's non-exportable Keystore key and per-approval authentication; design and test supervised pairing/replacement and a physically separate lost-phone recovery credential; then add the durable child-side replay store. Only after those pieces pass should QR scanning and the first two recovery actions be connected.
+
+No Device Owner activation until the complete independent recovery path and normal-use rollback have been demonstrated on actual hardware.
