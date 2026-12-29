@@ -1,0 +1,476 @@
+package ademar.textlauncher;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
+
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.espresso.accessibility.AccessibilityChecks;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import ademar.textlauncher.guardian.FirstRunSetupActivity;
+import ademar.textlauncher.guardian.GuardianBootReceiver;
+import ademar.textlauncher.guardian.GuardianPreferences;
+import ademar.textlauncher.guardian.GuardianUsageStatsReader;
+
+import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.action.ViewActions.typeText;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withErrorText;
+import static androidx.test.espresso.matcher.ViewMatchers.withHint;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+@RunWith(AndroidJUnit4.class)
+public final class FirstRunSetupRegressionTest {
+    private static final String TEST_PIN = "246810";
+    private static final int STEP_PIN = 2;
+    private static final int STEP_WEBSITES = 4;
+    private static final int STEP_DAILY_TIME = 5;
+    private static final int STEP_REVIEW = 6;
+
+    private Context context;
+    private GuardianPreferences preferences;
+
+    @Before
+    public void resetLocalState() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        preferences = new GuardianPreferences(context);
+        setUsageAccess("default");
+    }
+
+    @After
+    public void removeUsageAccessOverride() throws Exception {
+        setUsageAccess("default");
+    }
+
+    private void setUsageAccess(String mode) throws Exception {
+        String command = "appops set " + context.getPackageName()
+                + " GET_USAGE_STATS " + mode;
+        ParcelFileDescriptor descriptor = InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation().executeShellCommand(command);
+        try (InputStream stream = new ParcelFileDescriptor.AutoCloseInputStream(descriptor)) {
+            byte[] buffer = new byte[256];
+            while (stream.read(buffer) != -1) {
+                // Drain shell output so the command has completed before checking AppOps.
+            }
+        }
+        SystemClock.sleep(250L);
+    }
+
+    private GuardianPreferences prepareAtStep(int step, boolean configurePin) {
+        if (configurePin) {
+            preferences.setParentPin(TEST_PIN);
+        }
+        assertTrue("Setup preparation state must be saved", preferences.markSetupPrepared(42));
+        preferences.markSetupBootDetected();
+        assertTrue("The setup must be active after a later boot signal",
+                preferences.activateSetupAfterBoot(42));
+        preferences.setSetupStep(step);
+        return preferences;
+    }
+
+    @Test
+    public void freshInstallAndLegacyInstallAreDistinguished() {
+        assertTrue("A fresh install without a parent PIN needs setup",
+                preferences.isFirstRunSetupPending());
+
+        preferences.setParentPin(TEST_PIN);
+        assertFalse("An existing install with a parent PIN must not be hijacked by first-run setup",
+                preferences.isFirstRunSetupPending());
+
+        preferences.markSetupPrepared(10);
+        assertTrue("An explicitly prepared setup must remain pending",
+                preferences.isFirstRunSetupPending());
+    }
+
+    @Test
+    public void bootCounterRejectsSameAndBackwardsBootsAndAcceptsLaterBoot() {
+        assertTrue(preferences.markSetupPrepared(100));
+        assertFalse(preferences.activateSetupAfterBoot(100));
+        assertFalse(preferences.activateSetupAfterBoot(99));
+        assertFalse(preferences.activateSetupAfterBoot(-1));
+        assertTrue(preferences.activateSetupAfterBoot(101));
+        assertTrue("Repeated boot checks must not reset an active wizard",
+                preferences.activateSetupAfterBoot(101));
+        assertEquals(0, preferences.getSetupStep());
+    }
+
+    @Test
+    public void bootReceiverIgnoresUnrelatedActionsAndRecordsOnlyPreparedSetup() {
+        GuardianBootReceiver receiver = new GuardianBootReceiver();
+        receiver.onReceive(context, new Intent("com.example.UNRELATED"));
+        assertTrue(preferences.markSetupPrepared(-1));
+        assertFalse("A boot broadcast sent before preparation must not be reused",
+                preferences.activateSetupAfterBoot(-1));
+
+        receiver.onReceive(context, new Intent(Intent.ACTION_BOOT_COMPLETED));
+        assertTrue("A real later boot signal releases the prepared wizard",
+                preferences.activateSetupAfterBoot(-1));
+    }
+
+    @Test
+    public void completedSetupCannotBeReactivatedByStaleBootState() {
+        preferences.setParentPin(TEST_PIN);
+        assertTrue(preferences.markSetupPrepared(7));
+        preferences.markSetupBootDetected();
+        assertTrue(preferences.activateSetupAfterBoot(7));
+        assertTrue(preferences.finishFirstRunSetup(
+                Collections.<String>emptySet(),
+                Collections.<String>emptySet(),
+                false,
+                60
+        ));
+
+        preferences.markSetupBootDetected();
+        assertFalse(preferences.activateSetupAfterBoot(8));
+        assertFalse(preferences.isFirstRunSetupPending());
+        assertFalse(preferences.isSetupActive());
+    }
+
+    @Test
+    public void setupStepRejectsOutOfRangeValues() {
+        preferences.setSetupStep(0);
+        preferences.setSetupStep(6);
+        assertEquals(6, preferences.getSetupStep());
+
+        try {
+            preferences.setSetupStep(-1);
+            throw new AssertionError("Negative setup step was accepted");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            preferences.setSetupStep(7);
+            throw new AssertionError("Setup step after Review was accepted");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+    }
+
+    @Test
+    public void draftAppCollectionsAreCopiedTrimmedAndNullSafe() {
+        preferences.setSetupDraftApps(Arrays.asList(" com.example.safe ", "", null, "com.example.other"));
+        Set<String> draft = preferences.getSetupDraftApps();
+        assertTrue(draft.contains("com.example.safe"));
+        assertTrue(draft.contains("com.example.other"));
+        assertEquals(2, draft.size());
+
+        draft.clear();
+        assertEquals("Mutating a returned set must not mutate private preferences",
+                2, preferences.getSetupDraftApps().size());
+
+        preferences.setSetupDraftApps(null);
+        assertTrue(preferences.getSetupDraftApps().isEmpty());
+        preferences.setSetupDraftWebsites(null);
+        assertEquals("", preferences.getSetupDraftWebsites());
+    }
+
+    @Test
+    public void dailyTimeDraftAcceptsOnlyTheSupportedInclusiveRange() {
+        preferences.setSetupDraftDailyLimitMinutes(1);
+        assertEquals(1, preferences.getSetupDraftDailyLimitMinutes());
+        preferences.setSetupDraftDailyLimitMinutes(1440);
+        assertEquals(1440, preferences.getSetupDraftDailyLimitMinutes());
+
+        try {
+            preferences.setSetupDraftDailyLimitMinutes(0);
+            throw new AssertionError("Zero minutes was accepted");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+        try {
+            preferences.setSetupDraftDailyLimitMinutes(1441);
+            throw new AssertionError("More than one day was accepted");
+        } catch (IllegalArgumentException expected) {
+            // Expected.
+        }
+    }
+
+    @Test
+    public void parentPinIsSaltedAndNeverStoredAsPlainText() {
+        preferences.setParentPin(TEST_PIN);
+        assertTrue(preferences.isParentPinConfigured());
+        assertTrue(preferences.verifyParentPin(TEST_PIN));
+        assertFalse(preferences.verifyParentPin("000000"));
+
+        String stored = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE).getAll().toString();
+        assertFalse("The parent PIN must not be persisted as plain text",
+                stored.contains(TEST_PIN));
+        assertTrue("The salt is persisted", stored.contains("parent_pin_salt"));
+        assertTrue("The hash is persisted", stored.contains("parent_pin_hash"));
+    }
+
+    @Test
+    public void failedFinishDoesNotPartiallyReplaceExistingParentSettings() {
+        preferences.setParentPin(TEST_PIN);
+        preferences.setApprovedAppPackages(Collections.singleton("com.example.old"));
+        preferences.setAllowedDomains(Collections.singleton("old.school.example"));
+        preferences.setDailyTimeLimitEnabled(true);
+        preferences.setDailyLimitMinutes(75);
+        preferences.setSetupDraftWebsites("valid.school.example\nhttps://bad.example");
+
+        assertFalse(preferences.finishFirstRunSetup(
+                Collections.singleton("com.example.new"),
+                Arrays.asList("new.school.example", "https://bad.example"),
+                true,
+                30
+        ));
+
+        assertEquals(Collections.singleton("com.example.old"), preferences.getApprovedAppPackages());
+        assertEquals(Collections.singleton("old.school.example"), preferences.getAllowedDomains());
+        assertTrue(preferences.isDailyTimeLimitEnabled());
+        assertEquals(75, preferences.getDailyLimitMinutes());
+        assertFalse(preferences.isSetupCompleted());
+        assertEquals("valid.school.example\nhttps://bad.example", preferences.getSetupDraftWebsites());
+    }
+
+    @Test
+    public void successfulFinishNormalizesDataClearsDraftsAndIsIdempotent() {
+        preferences.setParentPin(TEST_PIN);
+        preferences.setSetupDraftApps(Collections.singleton("com.example.draft"));
+        preferences.setSetupDraftWebsites("School.Example.Org.");
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(1440);
+
+        assertTrue(preferences.finishFirstRunSetup(
+                Arrays.asList(" com.example.safe ", "", null, "com.example.safe"),
+                Arrays.asList("School.Example.Org.", "www.example.org"),
+                true,
+                1440
+        ));
+
+        assertEquals(new HashSet<>(Arrays.asList("com.example.safe")), preferences.getApprovedAppPackages());
+        assertEquals(new HashSet<>(Arrays.asList("school.example.org", "www.example.org")),
+                preferences.getAllowedDomains());
+        assertTrue(preferences.isDailyTimeLimitEnabled());
+        assertEquals(1440, preferences.getDailyLimitMinutes());
+        assertTrue(preferences.isSetupCompleted());
+        assertFalse(preferences.isSetupActive());
+        assertEquals(0, preferences.getSetupStep());
+        assertTrue(preferences.getSetupDraftApps().isEmpty());
+        assertEquals("", preferences.getSetupDraftWebsites());
+        assertFalse(preferences.isSetupDraftDailyLimitEnabled());
+
+        // A duplicate click or stale callback must not replace the completed choices.
+        assertTrue(preferences.finishFirstRunSetup(
+                Collections.<String>emptySet(),
+                Collections.singleton("invalid/domain"),
+                false,
+                60
+        ));
+        assertEquals(new HashSet<>(Arrays.asList("com.example.safe")), preferences.getApprovedAppPackages());
+        assertEquals(new HashSet<>(Arrays.asList("school.example.org", "www.example.org")),
+                preferences.getAllowedDomains());
+        assertTrue(preferences.isDailyTimeLimitEnabled());
+        assertEquals(1440, preferences.getDailyLimitMinutes());
+    }
+
+    @Test
+    public void invalidPinAndMismatchStayOnPinStepWithoutSaving() {
+        prepareAtStep(STEP_PIN, false);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withHint(R.string.setup_pin_new))
+                    .perform(typeText("12345"), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withHint(R.string.setup_pin_new))
+                    .check(matches(withErrorText(context.getString(R.string.pin_must_be_six_digits))));
+
+            onView(withHint(R.string.setup_pin_new))
+                    .perform(replaceText(TEST_PIN), closeSoftKeyboard());
+            onView(withHint(R.string.setup_pin_confirm))
+                    .perform(replaceText("135790"), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withHint(R.string.setup_pin_confirm))
+                    .check(matches(withErrorText(context.getString(R.string.pin_entries_do_not_match))));
+        }
+
+        assertFalse("An invalid or mismatched PIN must not be saved",
+                preferences.isParentPinConfigured());
+        assertEquals(STEP_PIN, preferences.getSetupStep());
+    }
+
+    @Test
+    public void invalidWebsiteAddressIsRejectedInlineWithoutAdvancing() {
+        prepareAtStep(STEP_WEBSITES, true);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withHint(R.string.setup_websites_hint))
+                    .perform(replaceText("https://school.example.org"), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withHint(R.string.setup_websites_hint))
+                    .check(matches(withErrorText(context.getString(
+                            R.string.setup_invalid_website, "https://school.example.org"))));
+        }
+
+        assertEquals("Invalid website values must not advance the wizard",
+                STEP_WEBSITES, preferences.getSetupStep());
+        assertFalse("An invalid host must not appear in the approved list",
+                preferences.getAllowedDomains().contains("school.example.org"));
+    }
+
+    @Test
+    public void invalidDailyMinutesAreRejectedBeforeTheUsagePermissionPrompt() throws Exception {
+        setUsageAccess("deny");
+        prepareAtStep(STEP_DAILY_TIME, true);
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(60);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withHint(R.string.setup_daily_minutes_hint))
+                    .perform(replaceText("1441"), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withHint(R.string.setup_daily_minutes_hint))
+                    .check(matches(withErrorText(context.getString(R.string.daily_limit_range))));
+        }
+
+        assertEquals(STEP_DAILY_TIME, preferences.getSetupStep());
+        assertFalse(preferences.isSetupCompleted());
+    }
+
+    @Test
+    public void decliningUsageAccessKeepsDailyTimerOffAndAllowsSafeCompletion() throws Exception {
+        setUsageAccess("deny");
+        assertFalse(new GuardianUsageStatsReader(context).hasUsageAccess());
+        prepareAtStep(STEP_DAILY_TIME, true);
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(30);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withText(R.string.setup_usage_access_declined)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_leave_limit_off)).perform(click());
+            onView(withText(R.string.setup_review_title)).check(matches(isDisplayed()));
+            assertFalse(preferences.isSetupDraftDailyLimitEnabled());
+            onView(withText(R.string.setup_finish)).perform(click());
+            onView(withText(R.string.setup_finish_title)).check(matches(isDisplayed()));
+        }
+
+        assertTrue(preferences.isSetupCompleted());
+        assertFalse("Declining Usage Access must leave the app-time limit disabled",
+                preferences.isDailyTimeLimitEnabled());
+    }
+
+    @Test
+    public void dailyLimitCanOnlyFinishWhenUsageAccessIsActuallyAllowed() throws Exception {
+        setUsageAccess("allow");
+        assertTrue("The emulator AppOps grant must be visible to the app",
+                new GuardianUsageStatsReader(context).hasUsageAccess());
+        prepareAtStep(STEP_DAILY_TIME, true);
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(35);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withText(R.string.setup_review_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_review_usage_on)).check(matches(isDisplayed()));
+            onView(withText(context.getString(R.string.setup_review_daily_on, 35)))
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.setup_finish)).perform(click());
+            onView(withText(R.string.setup_finish_title)).check(matches(isDisplayed()));
+        }
+
+        assertTrue(preferences.isSetupCompleted());
+        assertTrue(preferences.isDailyTimeLimitEnabled());
+        assertEquals(35, preferences.getDailyLimitMinutes());
+    }
+
+    @Test
+    public void activityRecreationRestoresCurrentStepAndWebsiteDraft() {
+        prepareAtStep(STEP_WEBSITES, true);
+        preferences.setSetupDraftWebsites("school.example.org");
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
+            onView(withHint(R.string.setup_websites_hint))
+                    .check(matches(withText("school.example.org")));
+            scenario.recreate();
+            onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
+            onView(withHint(R.string.setup_websites_hint))
+                    .check(matches(withText("school.example.org")));
+        }
+
+        assertEquals(STEP_WEBSITES, preferences.getSetupStep());
+    }
+
+    @Test
+    public void landscapeRotationKeepsWizardUsable() {
+        prepareAtStep(STEP_WEBSITES, true);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            scenario.onActivity(activity ->
+                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
+            SystemClock.sleep(500L);
+            onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_next)).check(matches(isDisplayed()));
+            onView(withHint(R.string.setup_websites_hint))
+                    .perform(replaceText("school.example.org"), closeSoftKeyboard());
+            onView(withText(R.string.setup_next)).perform(click());
+            onView(withText(R.string.setup_time_title)).check(matches(isDisplayed()));
+            scenario.onActivity(activity ->
+                    activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+        }
+        assertEquals("Moving between pages in landscape must still persist progress",
+                STEP_DAILY_TIME, preferences.getSetupStep());
+    }
+
+    @Test
+    public void reviewCannotCommitDailyLimitIfUsageAccessWasRemoved() throws Exception {
+        setUsageAccess("deny");
+        prepareAtStep(STEP_REVIEW, true);
+        preferences.setSetupDraftDailyLimitEnabled(true);
+        preferences.setSetupDraftDailyLimitMinutes(45);
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+
+        try (ActivityScenario<FirstRunSetupActivity> scenario =
+                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
+            onView(withText(R.string.setup_finish)).perform(click());
+            onView(withText(R.string.setup_finish_needs_usage)).check(matches(isDisplayed()));
+            onView(withText(R.string.setup_leave_limit_off)).perform(click());
+            onView(withText(R.string.setup_review_title)).check(matches(isDisplayed()));
+            assertFalse(preferences.isSetupDraftDailyLimitEnabled());
+        }
+
+        assertFalse("A stale review choice must not activate the timer without Usage Access",
+                preferences.isDailyTimeLimitEnabled());
+        assertFalse(preferences.isSetupCompleted());
+    }
+}

@@ -54,3 +54,21 @@ A green emulator build is not a claim that the actual tablet's vendor ROM or eve
 
 - The Android 12 emulator walks through all seven wizard screens, saves a parent PIN, skips optional websites and daily time, finishes the local setup, and confirms that protected child mode remains off.
 - Boot-count gating and the BOOT_COMPLETED fallback are covered by instrumentation tests.
+
+
+## First-run stress and regression coverage
+
+The expanded Android 12 instrumentation suite checks these setup failure and recovery paths:
+
+- Fresh-install versus legacy-install routing, boot-counter same/backwards/later values, and the BOOT_COMPLETED fallback.
+- An already-completed wizard cannot be reactivated by a stale boot event.
+- Step bounds, copied draft collections, null/blank app entries, and daily-limit boundary values.
+- Parent PIN validation, mismatch rejection, and the absence of plain-text PIN storage.
+- Atomic final-save behaviour when a host is invalid, plus protection against a duplicate Finish action overwriting completed settings.
+- Invalid website and daily-minute UI errors keep the parent on the relevant step.
+- Usage Access refusal leaves the timer off; an actual emulator AppOps grant permits the chosen limit; removing the grant before Finish prevents activation.
+- Activity recreation restores the current step and website draft.
+- The wizard remains usable through a landscape rotation.
+- The complete end-to-end test saves an example learning host and confirms that protected child mode remains off.
+
+CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This remains emulator evidence; it does not replace manual TalkBack, SandFly, and eSpeak-NG testing on the Unisoc tablet.

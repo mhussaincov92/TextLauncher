@@ -364,8 +364,11 @@ public final class GuardianPreferences {
     }
 
     public boolean activateSetupAfterBoot(int currentBootCount) {
-        if (!isSetupPrepared() || isSetupCompleted() || isSetupActive()) {
-            return isSetupActive();
+        if (isSetupCompleted() || !isSetupPrepared()) {
+            return false;
+        }
+        if (isSetupActive()) {
+            return true;
         }
         int preparedBootCount = preferences.getInt(KEY_SETUP_BOOT_COUNT, -1);
         boolean laterBoot = currentBootCount >= 0 && preparedBootCount >= 0
@@ -430,6 +433,11 @@ public final class GuardianPreferences {
             Collection<String> domains,
             boolean dailyLimitEnabled,
             int dailyLimitMinutes) {
+        // A repeated Finish action must never replace an already committed setup
+        // with cleared draft values from the now-completed wizard.
+        if (isSetupCompleted()) {
+            return true;
+        }
         if (!isParentPinConfigured()
                 || (dailyLimitEnabled && (dailyLimitMinutes < 1 || dailyLimitMinutes > 1440))) {
             return false;

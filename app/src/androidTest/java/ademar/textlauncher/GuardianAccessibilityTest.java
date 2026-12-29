@@ -161,6 +161,8 @@ public final class GuardianAccessibilityTest {
             onView(withText(R.string.setup_save_apps)).perform(click());
 
             onView(withText(R.string.setup_websites_title)).check(matches(isDisplayed()));
+            onView(withHint(R.string.setup_websites_hint))
+                    .perform(typeText("school.example.org"), closeSoftKeyboard());
             onView(withText(R.string.setup_next)).perform(click());
 
             onView(withText(R.string.setup_time_title)).check(matches(isDisplayed()));
@@ -177,6 +179,11 @@ public final class GuardianAccessibilityTest {
         assertTrue("First run must not enable protected child mode", !saved.isChildModeEnabled());
         assertTrue("The daily timer remains off when the parent leaves it off",
                 !saved.isDailyTimeLimitEnabled());
+        assertTrue("The approved learning host is saved and normalized",
+                saved.getAllowedDomains().contains("school.example.org"));
+        assertTrue("The parent PIN is not exposed as plain text in local preferences",
+                !context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                        .getAll().toString().contains(TEST_PARENT_PIN));
     }
 
     @Test

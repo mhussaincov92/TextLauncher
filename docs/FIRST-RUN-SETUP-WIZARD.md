@@ -4,7 +4,7 @@
 
 This document is the design contract for Little Guardian's first-run setup. It describes the exact parent journey, the words shown on screen, what gets saved, what changes Android, and the safety checks required before the wizard is released.
 
-**Implementation status:** the first implementation batch now includes Home-role preparation, next-boot detection, seven wizard steps, saved drafts, Usage Access verification, review and finish. Automated and emulator validation are still required; this is not a release claim.
+**Implementation status:** the seven-step wizard, Home-role preparation, next-boot detection, local draft persistence, Usage Access verification, review and finish are implemented. An expanded Android 12 regression and stress suite is exercising validation, permission, reboot, persistence, rotation and repeated-finish paths. Release readiness still depends on a clean CI run and manual screen-reader testing on the target tablet.
 
 The experience should feel like Android's own device setup: friendly, guided, predictable, and easy to resume. A parent should not need to understand Android terms such as "Device Owner", "UsageStats", "package", or "launcher".
 
