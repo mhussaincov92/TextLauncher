@@ -18,6 +18,7 @@ import javax.crypto.spec.PBEKeySpec;
 /** Private, offline-only parent settings. No network or account is involved. */
 public final class GuardianPreferences {
     private static final String FILE = "little_guardian_parent_settings";
+    private static final String KEY_INSTALL_ROLE = "installation_role";
     private static final String KEY_PIN_SALT = "parent_pin_salt";
     private static final String KEY_PIN_HASH = "parent_pin_hash";
     private static final String KEY_PIN_FAILURES = "pin_failures";
@@ -59,6 +60,57 @@ public final class GuardianPreferences {
     public GuardianPreferences(Context context) {
         preferences = context.getApplicationContext()
                 .getSharedPreferences(FILE, Context.MODE_PRIVATE);
+    }
+
+
+    /**
+     * Returns the persisted role, migrating an existing child installation when
+     * child preferences already exist or Android currently resolves this app as Home.
+     * A migration write failure still returns CHILD for this process; it must never
+     * expose the role chooser or default a legacy installation to Parent mode.
+     */
+    public synchronized GuardianInstallRole.Role getInstallRole(boolean currentlySelectedAsHome) {
+        String stored = preferences.getString(KEY_INSTALL_ROLE, null);
+        GuardianInstallRole.Role resolved = GuardianInstallRole.resolve(
+                stored, hasLegacyChildData(), currentlySelectedAsHome);
+        if (resolved == GuardianInstallRole.Role.CHILD
+                && !GuardianInstallRole.Role.CHILD.getStoredValue().equals(stored)) {
+            preferences.edit().putString(KEY_INSTALL_ROLE,
+                    GuardianInstallRole.Role.CHILD.getStoredValue()).commit();
+        }
+        return resolved;
+    }
+
+    /**
+     * Saves the first explicit role choice. Roles cannot be silently switched.
+     * A Parent role is refused when legacy child settings are present.
+     */
+    public synchronized boolean selectInstallRole(GuardianInstallRole.Role role) {
+        if (role == null || role == GuardianInstallRole.Role.UNSELECTED) {
+            return false;
+        }
+        String stored = preferences.getString(KEY_INSTALL_ROLE, null);
+        if (GuardianInstallRole.Role.CHILD.getStoredValue().equals(stored)
+                || GuardianInstallRole.Role.PARENT.getStoredValue().equals(stored)) {
+            return stored.equals(role.getStoredValue());
+        }
+        if (role == GuardianInstallRole.Role.PARENT && hasLegacyChildData()) {
+            return false;
+        }
+        return preferences.edit()
+                .putString(KEY_INSTALL_ROLE, role.getStoredValue())
+                .commit();
+    }
+
+    private boolean hasLegacyChildData() {
+        for (String key : preferences.getAll().keySet()) {
+            if (!KEY_INSTALL_ROLE.equals(key)) {
+                // This preference file belonged only to the child/parent-controls
+                // implementation before installation roles existed.
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean isParentPinConfigured() {

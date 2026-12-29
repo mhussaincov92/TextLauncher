@@ -103,6 +103,14 @@ The installation decision is recorded in [PARENT-KEY-INSTALL-EXPERIENCE.md](PARE
 
 The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
 
+### One-APK installation roles — first data batch
+
+- **Implemented in source:** pure role resolution, persisted \`CHILD\` / \`PARENT\` selection, migration of legacy child preference data, and fail-safe handling of unknown stored roles.
+- Existing child preferences or an existing Android Home selection resolves to \`CHILD\`; a genuinely fresh installation with no evidence remains \`UNSELECTED\`.
+- Parent selection is refused if legacy child settings are present, and an explicit role cannot be silently switched.
+- JVM policy tests and Android preference-storage tests have been added. The next automatic CI run must pass before this batch is verified.
+- **Still to implement:** visible first-install role chooser, launcher routing, Parent Key entry screen, and safe component state for keeping Parent mode out of the Home-app resolver. No parent signing or recovery action is available yet.
+
 ### Next implementation batch: one-APK installation roles
 
 1. Add a persisted installation role: `CHILD` or `PARENT`.

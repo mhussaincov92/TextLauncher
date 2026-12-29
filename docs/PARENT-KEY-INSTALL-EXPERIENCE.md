@@ -45,6 +45,19 @@ The camera is only a transport. It is not the authorisation system. A generic sc
 
 This provides the "one app" experience without giving the child installation access to the parent's private key: Android application data and Keystore keys are separate on each physical installation.
 
+## Installation-role implementation status
+
+The first role-model batch now adds a persisted \`CHILD\` / \`PARENT\` choice and a pure role-resolution policy.
+
+- An installation with existing child preferences migrates to \`CHILD\`.
+- An installation already selected as the Android Home app migrates to \`CHILD\`, even if its preference file is empty.
+- An explicit stored role is preserved.
+- Missing or damaged role data never silently becomes \`PARENT\`.
+- A new Parent selection is refused while legacy child settings exist.
+- A saved role cannot be silently changed through the role-selection method.
+
+This is the data/migration foundation only. The visible role selector, launcher routing, Parent Key screen, component enable/disable behaviour, Keystore and pairing are **not yet wired**. Do not describe the two-role flow as usable until those screens and route tests are complete.
+
 ## Pairing and first use
 
 1. Install Little Guardian on the child's Android device and select **Child's device**.
