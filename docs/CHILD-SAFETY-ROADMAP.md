@@ -30,11 +30,11 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 
 2. **Whole-device and per-app internet controls — current development area**
    - The first VPN lifecycle slice is implemented on the feature branch: parent-only explanation, Android VPN consent, empty explicit destination-route/DNS configuration, visible foreground notification, explicit Stop, revoke cleanup and active-VPN detection. The app declares ACCESS_NETWORK_STATE and fails closed if its scan cannot be completed.
-   - Android 12 emulator logcat shows the system adding an internal `::/0 unreachable` safety route; ConnectivityService still marks the test VPN as non-default. The lifecycle test now asserts the app's active default network remains outside the test VPN.
+   - Android 12 emulator logcat shows the system adding an internal `::/0 unreachable` safety route. Run #63 built the app and passed JVM tests, but one of 42 Android instrumentation tests failed: the test runner's own active network was the VPN. The earlier `isDefaultNetwork=false` log did not prove per-app bypass. Stage 0 is being tightened with an allow-list containing only Little Guardian; the revised test checks that the separate instrumentation package remains on Android system networking.
    - Run #60 compiled and assembled the app, but Android test compilation failed because the new ACCESS_NETWORK_STATE and unknown-VPN assertions lacked a static JUnit `assertEquals` import. The test import is corrected in the next source revision.
    - Run #60 exposed a missing static JUnit `assertEquals` import in the accessibility test; the import was added. Run #61 then exposed an AAPT2 resource-string parse error in two new explanatory sentences; the wording was simplified to avoid apostrophe escaping ambiguity.
    - The Activity now imports and uses the pure VPN-availability decision class. The service establishes its TUN before requesting Android 14's active-VPN foreground-service exemption; failure to promote closes the TUN.
-   - The prototype declares itself not eligible for always-on VPN and never starts on boot. It does not inspect packets, route internet traffic or apply filtering rules.
+   - The prototype declares itself not eligible for always-on VPN and never starts on boot. The empty Stage 0 VPN is allow-listed for Little Guardian alone; all other apps must bypass it. It does not inspect packets, forward traffic or apply filtering rules.
    - The test tunnel setup is guarded by JVM assertions that its route and DNS lists remain empty; instrumentation checks the protected service declaration, the ACCESS_NETWORK_STATE permission, fail-closed VPN-state handling, accessible consent explanation, and Android VPN consent/start/Stop lifecycle.
    - Run #55 completed with 39/40 instrumentation checks passing. The one failure was a test-query mismatch: MATCH_DEFAULT_ONLY hid the service because its VPN intent filter correctly has no DEFAULT category. The service registration remains protected by BIND_VPN_SERVICE; the test now queries using GET_META_DATA without DEFAULT-only filtering.
    - Next, validate revoke and ordinary connectivity restoration on Android 12 emulator and Android 16 hardware before adding any packet reader.
@@ -65,7 +65,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 
 ## Emulator test policy
 
-Use the Android 12 API 31 emulator for repeatable UI, settings, browser-policy and lifecycle tests. Add test cases before adding stronger enforcement. Use network simulations and controlled local test endpoints rather than relying on public websites to be available in CI. Later, run Android 16 compatibility tests on the Moto G55 only after the Android 12 suite and recovery checks are green.
+Use the Android 12 API 31 emulator for repeatable UI, settings, browser-policy and lifecycle tests. Add test cases before adding stronger enforcement. Use network simulations and controlled local test endpoints rather than relying on public websites to be available in CI. After the Android 12 suite and recovery checks are green, use the S4 mini running Pixel Experience Android 9 (API 28) for legacy VPN consent, app allow-list, notification and stop/revoke checks, then the Moto G55 on Android 16 for modern-device checks. Android 9 is below API 29, so it cannot validate `getConnectionOwnerUid()`-based TCP/UDP attribution.
 
 ## Known boundary
 

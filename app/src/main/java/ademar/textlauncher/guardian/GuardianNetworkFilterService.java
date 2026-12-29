@@ -9,6 +9,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.net.VpnService;
 import android.os.Build;
@@ -22,8 +23,9 @@ import java.io.IOException;
  * Empty, no-route VPN lifecycle prototype.
  *
  * It creates a TUN interface only after an explicit parent action and Android
- * consent. It intentionally installs no routes, DNS servers or packet worker.
- * Consequently it does not capture, forward, block or inspect normal traffic.
+ * consent. The Stage 0 allow-list contains only Little Guardian itself, so
+ * other installed apps continue using Android system networking. The service
+ * installs no routes, DNS servers or packet worker and does not inspect packets.
  */
 public final class GuardianNetworkFilterService extends VpnService {
     public static final String STATE_OFF = "off";
@@ -114,6 +116,16 @@ public final class GuardianNetworkFilterService extends VpnService {
                     .addAddress(
                             GuardianNetworkFilterTunnelPlan.getInterfaceAddress(),
                             GuardianNetworkFilterTunnelPlan.getInterfacePrefixLength());
+
+            // Android sends all app traffic through a VPN by default. Keep this
+            // first lifecycle test limited to Little Guardian itself so other
+            // installed apps continue to use their normal system networks.
+            try {
+                builder.addAllowedApplication(getPackageName());
+            } catch (PackageManager.NameNotFoundException exception) {
+                throw new IllegalStateException(
+                        "Little Guardian could not be added to its VPN allow-list.", exception);
+            }
 
             // The Stage 0 plan has empty route and DNS lists. Keep the loops so
             // future stages must change the reviewed plan, not hide routes here.

@@ -88,7 +88,7 @@ public final class GuardianNetworkFilterLifecycleTest {
             }
 
             waitForState(GuardianNetworkFilterService.STATE_ACTIVE, 15_000L);
-            assertDefaultNetworkRemainsOutsideTestVpn();
+            assertNonAllowlistedTestProcessUsesSystemNetwork();
 
             onView(withText(R.string.network_filter_stop))
                     .perform(scrollTo())
@@ -102,9 +102,16 @@ public final class GuardianNetworkFilterLifecycleTest {
         }
     }
 
-    private void assertDefaultNetworkRemainsOutsideTestVpn() {
-        ConnectivityManager manager =
-                (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+    private void assertNonAllowlistedTestProcessUsesSystemNetwork() {
+        // Instrumentation runs under its own package. Only the Little Guardian
+        // target package is allow-listed by the Stage 0 VPN service.
+        Context instrumentationContext =
+                InstrumentationRegistry.getInstrumentation().getContext();
+        assertFalse("The test package must be separate from Little Guardian",
+                context.getPackageName().equals(instrumentationContext.getPackageName()));
+
+        ConnectivityManager manager = (ConnectivityManager)
+                instrumentationContext.getSystemService(Context.CONNECTIVITY_SERVICE);
         assertNotNull("Android must expose ConnectivityManager for the routing check", manager);
 
         long deadline = SystemClock.elapsedRealtime() + 5_000L;
@@ -113,14 +120,14 @@ public final class GuardianNetworkFilterLifecycleTest {
             if (active != null) {
                 NetworkCapabilities capabilities = manager.getNetworkCapabilities(active);
                 if (capabilities != null) {
-                    assertFalse("The empty test VPN must not become the app's default network",
+                    assertFalse("The non-allowlisted instrumentation package must use the system network",
                             capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN));
                     return;
                 }
             }
             SystemClock.sleep(100L);
         }
-        throw new AssertionError("Could not verify that the default network remains outside the test VPN.");
+        throw new AssertionError("Could not verify that the instrumentation package bypasses the test VPN.");
     }
 
     private void waitForState(String expected, long timeoutMillis) {
