@@ -44,6 +44,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isFocused;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
 import static org.junit.Assert.assertTrue;
 
 @RunWith(AndroidJUnit4.class)
@@ -62,7 +63,7 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
-    public void freshInstallShowsFirstRunPreparationWithNamedHomeChoice() {
+    public void freshInstallShowsPreparationOrRestartAndWaitsBeforeWizard() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                 .edit().clear().commit();
@@ -70,10 +71,16 @@ public final class GuardianAccessibilityTest {
         AccessibilityChecks.enable().setRunChecksFromRootView(true);
         try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
                      ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
-            onView(withText(R.string.setup_prepare_title)).check(matches(isDisplayed()));
+            // The emulator may already have Little Guardian selected as Home.
+            // In that case the correct first screen is the restart message.
+            onView(anyOf(
+                    withText(R.string.setup_prepare_title),
+                    withText(R.string.setup_ready_title)
+            )).check(matches(isDisplayed()));
             onView(withText(R.string.setup_choose_home)).check(matches(allOf(
                     isDisplayed(), isClickable(), isFocusable()
             )));
+            onView(withText(R.string.setup_welcome_title)).check(doesNotExist());
         }
     }
 
@@ -242,7 +249,9 @@ public final class GuardianAccessibilityTest {
                     .perform(scrollTo())
                     .check(matches(isDisplayed()));
 
-            onView(withText(R.string.parent_controls)).check(matches(isDisplayed()));
+            onView(withText(R.string.parent_controls))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
             pressBack();
             onView(withId(R.id.open_parent_controls)).check(matches(isDisplayed()));
         }
