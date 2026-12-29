@@ -26,7 +26,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 1. **Browser and internet boundaries**
    - WebView navigation, direct resource requests and ServiceWorkerClient requests enforce the parent-selected HTTPS host list, including subresources, worker fetches and POST navigations. Service-worker file/content access is disabled. External images, scripts and frames must use approved hosts too.
    - Remaining browser work includes school-day/weekend access schedules and daylight-saving/time-zone-change tests.
-   - WebView's interception APIs report the initial URL of a redirecting resource, not every subsequent redirect. This is a browser-layer control, not a complete network firewall; keep that limitation visible and validate it with redirect tests.
+   - WebView's interception APIs report the initial URL of a redirecting resource, not every subsequent redirect. Chromium also documents edge cases where `shouldInterceptRequest()` does not run or lacks enough metadata. Treat this as defence-in-depth, not a complete browser firewall or network boundary; retain the user-facing limitation and validate the known cases with tests.
    - Keep browser-only policy clearly separate from device-wide network filtering.
 
 2. **Whole-device and per-app internet controls — current development area**

@@ -71,7 +71,7 @@
     <string name="website_time_limit_disabled">Separate learning website limit is disabled.</string>
     <string name="website_time_limit_status">Learning website time used: %1$d of %2$d minutes. Remaining: %3$d minutes.</string>
     <string name="website_time_limit_reached">Today’s learning website time is used. Ask your parent for more time.</string>
-    <string name="internet_scope_note">The approved-site list and website timer protect Little Guardian’s built-in browser. Approved apps may have their own internet connections. Whole-device internet filtering is a separate future feature.</string>
+    <string name="internet_scope_note">The approved-site list and website timer protect Little Guardian’s built-in browser against ordinary page navigation and many resource requests. Android WebView does not expose every kind of request to these checks, so this is not a complete browser firewall. Approved apps may also have their own internet connections. Whole-device internet filtering is a separate future feature.</string>
     <string name="extra_time_minutes_hint">Additional minutes (1 to 1440)</string>
     <string name="extra_time_help">Add minutes to the normal daily allowance. This top-up expires at the next local midnight. Already granted today: %1$d minutes. A maximum of 1440 extra minutes may be granted per day.</string>
     <string name="apply_extra_time">Apply extra time</string>
