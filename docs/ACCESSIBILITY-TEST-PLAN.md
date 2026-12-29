@@ -41,7 +41,6 @@ Automation cannot replace real screen-reader use. Before a candidate APK is offe
 
 A green emulator build is not a claim that the actual tablet's vendor ROM or every installed speech engine has been validated.
 
-
 ## First-run wizard checks
 
 - Preparation screen confirms the Android Home choice before recording the current boot.
@@ -54,7 +53,6 @@ A green emulator build is not a claim that the actual tablet's vendor ROM or eve
 
 - The Android 12 emulator walks through all seven wizard screens, saves a parent PIN, skips optional websites and daily time, finishes the local setup, and confirms that protected child mode remains off.
 - Boot-count gating and the BOOT_COMPLETED fallback are covered by instrumentation tests.
-
 
 ## First-run stress and regression coverage
 
@@ -73,7 +71,6 @@ The expanded Android 12 instrumentation suite checks these setup failure and rec
 
 CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This remains emulator evidence; it does not replace manual TalkBack, SandFly, and eSpeak-NG testing on the Unisoc tablet.
 
-
 ## Browser and internet boundary regression tests
 
 - Both WebView navigation callback overloads use a single shared decision function for access hours and approved hosts.
@@ -83,3 +80,11 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Android instrumentation checks local file/content access, mixed content, cookies, pop-ups, JavaScript window creation and geolocation settings.
 - Permission, geolocation, pop-up and TLS error callbacks are verified without contacting public hosts.
 - These are browser-only controls; they do not filter traffic from other applications.
+
+## Instrumentation isolation and focus diagnostics
+
+- Android Test Orchestrator runs each instrumentation test in a separate instrumentation invocation.
+- `clearPackageData: true` clears the Little Guardian app's data between invocations; each test must therefore establish all preferences and fixtures it needs in its own setup.
+- This is deliberate protection against leaked Activities, dialogs, preferences and other process state between UI tests. It also makes failures easier to attribute to one test.
+- A 29 December 2026 run of 37 tests recorded 17 `RootViewWithoutFocusException` failures. The failing roots reported `has-window-focus=false`; compilation, JVM tests and APK assembly had already succeeded. This was a common UI-test focus failure, not 17 distinct assertion failures.
+- The orchestrated test pass must be green at both font scales before treating the issue as resolved. Retain test reports even when instrumentation fails.
