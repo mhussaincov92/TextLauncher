@@ -24,6 +24,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static org.junit.Assert.assertEquals;
@@ -75,6 +76,7 @@ public final class GuardianInstallRoleEntryPointTest {
                     .check(matches(isClickable()))
                     .check(matches(isFocusable()));
             onView(withText(R.string.install_role_parent_button))
+                    .perform(scrollTo())
                     .check(matches(isDisplayed()))
                     .check(matches(isClickable()))
                     .check(matches(isFocusable()));
@@ -87,7 +89,9 @@ public final class GuardianInstallRoleEntryPointTest {
         launchAppIcon();
         onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
         onView(withText(R.string.install_role_child_button)).check(matches(isDisplayed()));
-        onView(withText(R.string.install_role_parent_button)).check(matches(isDisplayed()));
+        onView(withText(R.string.install_role_parent_button))
+                .perform(scrollTo())
+                .check(matches(isDisplayed()));
     }
 
     @Test
@@ -108,7 +112,7 @@ public final class GuardianInstallRoleEntryPointTest {
         try (ActivityScenario<GuardianInstallRoleActivity> scenario =
                      ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
             onView(withText(R.string.install_role_parent_button)).perform(
-                    androidx.test.espresso.action.ViewActions.click());
+                    scrollTo(), androidx.test.espresso.action.ViewActions.click());
             assertEquals(GuardianInstallRole.Role.PARENT,
                     new GuardianPreferences(context).getInstallRole(false));
             assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
