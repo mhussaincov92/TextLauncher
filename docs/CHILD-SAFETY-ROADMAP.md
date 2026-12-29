@@ -110,7 +110,7 @@ The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTO
 - Child role routes to the existing launcher and setup. The existing HOME activity component remains enabled.
 - Parent role disables the child HOME activity component and opens Parent Key through the normal app icon. The role check happens before child Device Policy and Usage Access helper initialisation.
 - Parent-mode boot handling is gated: the boot receiver does not create child setup or VPN state for a Parent installation.
-- Android instrumentation tests cover role-choice accessibility, both routes, Home-component state, existing-PIN migration and the parent boot-receiver guard.
+- Android instrumentation tests cover role-choice accessibility, Child and Parent selection, app-icon re-entry for fresh and Parent installations, Home-component state, existing-PIN migration, conflicting Parent/Child storage and the parent boot-receiver guard.
 - The Parent Key screen is only a placeholder. There is no Keystore key, pairing, QR scanner, signed approval, durable replay store or recovery action yet.
 - Automatic CI for the current UI/routing batch must pass before calling it verified. Real TalkBack/SandFly testing remains necessary.
 

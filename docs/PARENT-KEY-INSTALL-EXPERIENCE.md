@@ -64,7 +64,7 @@ The visible first-install role selector and initial routing are now added to the
 - The main child \`Activity\` resolves the role before it creates \`GuardianDevicePolicy\` or \`GuardianUsageStatsReader\`. A Parent installation is routed away before those child-only helpers are initialised.
 - The boot receiver now processes child setup and VPN status only for the Child role. Parent-mode boot does not create child setup or VPN preference state.
 - The first Parent Key screen is an honest placeholder. It explains that pairing and signed QR approvals are not available yet; it has no fake scanner or inactive approval controls.
-- Instrumentation tests cover accessible role choices, Child routing, Parent routing/Home-component disabling, legacy-PIN migration without a role chooser, and the Parent boot-receiver guard.
+- Instrumentation tests cover accessible role choices, both role-selection routes, app-icon entry into the fresh-install selector and Parent Key, Child Home-component state, existing-PIN migration without a role chooser, conflicting Parent/Child storage and the Parent boot-receiver guard.
 
 This does **not** implement Keystore signing, supervised pairing, QR scanning, durable replay protection, role reset or lost-parent-phone recovery. Do not enable Device Owner based on this initial Parent Key screen.
 

@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import ademar.textlauncher.Activity;
+import ademar.textlauncher.LauncherActivity;
 import ademar.textlauncher.R;
 
 import org.junit.After;
@@ -34,6 +35,13 @@ public final class GuardianInstallRoleEntryPointTest {
     private GuardianPreferences preferences;
     private PackageManager packageManager;
     private ComponentName childHomeComponent;
+
+    private void launchAppIcon() {
+        Intent launch = new Intent(context, LauncherActivity.class);
+        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        context.startActivity(launch);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+    }
 
     @Before
     public void resetInstallState() {
@@ -71,6 +79,28 @@ public final class GuardianInstallRoleEntryPointTest {
                     .check(matches(isClickable()))
                     .check(matches(isFocusable()));
         }
+    }
+
+    @Test
+    public void appIconEntryPointShowsRoleChoicesOnFreshInstall() {
+        enable().setRunChecksFromRootView(true);
+        launchAppIcon();
+        onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+        onView(withText(R.string.install_role_child_button)).check(matches(isDisplayed()));
+        onView(withText(R.string.install_role_parent_button)).check(matches(isDisplayed()));
+    }
+
+    @Test
+    public void appIconEntryPointReopensParentKeyWithoutChildHomeEntry() {
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        enable().setRunChecksFromRootView(true);
+        launchAppIcon();
+
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(childHomeComponent));
+        assertTrue("Parent Key must retain the normal app-icon entry point",
+                packageManager.getLaunchIntentForPackage(context.getPackageName()) != null);
     }
 
     @Test
