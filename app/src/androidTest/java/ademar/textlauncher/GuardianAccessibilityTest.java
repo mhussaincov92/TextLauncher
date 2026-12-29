@@ -270,6 +270,16 @@ public final class GuardianAccessibilityTest {
             onView(withHint(R.string.parent_pin)).perform(typeText(TEST_PARENT_PIN));
             onView(withText(R.string.unlock)).perform(click());
 
+            onView(withText(R.string.notification_controls_heading))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.notification_enabled_status))
+                    .perform(scrollTo())
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.notification_manage_button))
+                    .perform(scrollTo())
+                    .check(matches(allOf(isDisplayed(), isClickable(), isFocusable())));
+
             onView(withText(R.string.accessibility_and_speech))
                     .perform(scrollTo())
                     .check(matches(isDisplayed()));

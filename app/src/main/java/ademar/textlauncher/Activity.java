@@ -1,6 +1,8 @@
 package ademar.textlauncher;
 
 import android.app.AlertDialog;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.speech.tts.TextToSpeech;
 import android.os.Handler;
@@ -93,6 +95,9 @@ public final class Activity extends android.app.Activity implements
     private List<Model> availableApps = new ArrayList<>();
     private boolean parentMode;
     private static final int NETWORK_FILTER_PERMISSION_REQUEST = 5107;
+    private static final int NOTIFICATIONS_PERMISSION_REQUEST = 5108;
+    private TextView notificationStatus;
+    private Button notificationButton;
     private TextView networkFilterStatus;
     private Button networkFilterButton;
     private BroadcastReceiver networkFilterStateReceiver;
@@ -175,6 +180,7 @@ public final class Activity extends android.app.Activity implements
         updateWebsiteTimeStatus();
         updateWebsiteAccessHoursStatus();
         updateAccessibilityStatus();
+        updateNotificationControls();
         updateNetworkFilterControls();
     }
 
@@ -198,6 +204,22 @@ public final class Activity extends android.app.Activity implements
                     Toast.LENGTH_LONG).show();
         }
         updateNetworkFilterControls();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(
+            int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != NOTIFICATIONS_PERMISSION_REQUEST) {
+            return;
+        }
+        updateNotificationControls();
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        Toast.makeText(this, granted
+                ? R.string.notification_permission_granted
+                : R.string.notification_permission_not_granted,
+                Toast.LENGTH_LONG).show();
     }
 
     @Override
@@ -547,6 +569,20 @@ public final class Activity extends android.app.Activity implements
         internetScopeNote.setPadding(0, dp(4), 0, dp(12));
         root.addView(internetScopeNote);
 
+        TextView notificationHeading = new TextView(this);
+        notificationHeading.setText(R.string.notification_controls_heading);
+        notificationHeading.setTextSize(21f);
+        notificationHeading.setPadding(0, dp(16), 0, dp(8));
+        root.addView(notificationHeading);
+
+        notificationStatus = new TextView(this);
+        notificationStatus.setTextSize(15f);
+        notificationStatus.setPadding(0, dp(4), 0, dp(8));
+        root.addView(notificationStatus);
+        notificationButton = addAdminButton(
+                root, getString(R.string.notification_manage_button), this::showNotificationOptions);
+        updateNotificationControls();
+
         TextView networkFilterHeading = new TextView(this);
         networkFilterHeading.setText(R.string.network_filter_heading);
         networkFilterHeading.setTextSize(21f);
@@ -787,6 +823,99 @@ public final class Activity extends android.app.Activity implements
             Toast.makeText(this, recovered
                     ? R.string.child_mode_start_failed
                     : R.string.child_mode_policy_restore_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void updateNotificationControls() {
+        if (notificationStatus == null || notificationButton == null) {
+            return;
+        }
+
+        boolean runtimePermissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+                || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+        NotificationManager manager = (NotificationManager)
+                getSystemService(Context.NOTIFICATION_SERVICE);
+
+        if (!runtimePermissionGranted) {
+            notificationStatus.setText(R.string.notification_permission_missing_status);
+            notificationButton.setText(R.string.notification_allow_button);
+            notificationButton.setContentDescription(getString(R.string.notification_allow_button));
+            notificationButton.setEnabled(true);
+            return;
+        }
+
+        if (manager == null || !manager.areNotificationsEnabled()) {
+            notificationStatus.setText(R.string.notification_disabled_status);
+            notificationButton.setText(R.string.notification_open_settings_button);
+            notificationButton.setContentDescription(getString(R.string.notification_open_settings_button));
+            notificationButton.setEnabled(true);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                && !areGuardianNotificationChannelsEnabled(manager)) {
+            notificationStatus.setText(R.string.notification_channels_disabled_status);
+            notificationButton.setText(R.string.notification_open_settings_button);
+            notificationButton.setContentDescription(getString(R.string.notification_open_settings_button));
+            notificationButton.setEnabled(true);
+            return;
+        }
+
+        notificationStatus.setText(R.string.notification_enabled_status);
+        notificationButton.setText(R.string.notification_manage_button);
+        notificationButton.setContentDescription(getString(R.string.notification_manage_button));
+        notificationButton.setEnabled(true);
+    }
+
+    private boolean areGuardianNotificationChannelsEnabled(NotificationManager manager) {
+        String[] channelIds = {
+                "little_guardian_network_test",
+                "little_guardian_time_control"
+        };
+        for (String channelId : channelIds) {
+            NotificationChannel channel = manager.getNotificationChannel(channelId);
+            if (channel != null && channel.getImportance() == NotificationManager.IMPORTANCE_NONE) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void showNotificationOptions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.notification_permission_title)
+                    .setMessage(R.string.notification_permission_explanation)
+                    .setPositiveButton(R.string.notification_allow_button, (dialog, which) ->
+                            requestPermissions(
+                                    new String[]{android.Manifest.permission.POST_NOTIFICATIONS},
+                                    NOTIFICATIONS_PERMISSION_REQUEST))
+                    .setNeutralButton(R.string.notification_open_settings_button,
+                            (dialog, which) -> openNotificationSettings())
+                    .setNegativeButton(R.string.notification_cancel_button, null)
+                    .show();
+            return;
+        }
+        openNotificationSettings();
+    }
+
+    private void openNotificationSettings() {
+        Intent settingsIntent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+        try {
+            startActivity(settingsIntent);
+        } catch (RuntimeException exception) {
+            try {
+                Intent appDetails = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()));
+                startActivity(appDetails);
+            } catch (RuntimeException fallbackException) {
+                Toast.makeText(this, R.string.notification_settings_failed,
+                        Toast.LENGTH_LONG).show();
+            }
         }
     }
 

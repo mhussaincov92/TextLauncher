@@ -12,6 +12,13 @@ Accessibility is a release requirement, not optional polish.
 - Child-mode Device Owner policy explicitly clears the permitted-accessibility-services restriction. TalkBack, SandFly and other user-selected accessibility services are not disabled or replaced.
 - Little Guardian never changes the default TTS engine. The parent can open Android Accessibility and Text-to-speech settings and test the currently selected engine.
 
+## Notifications and background status
+
+- The parent screen reports whether Android notification permission, the app-wide notification switch and Little Guardian's network/time-control channels are enabled.
+- On Android 13 and later, the parent can request `POST_NOTIFICATIONS` after reading an explanation; the parent can also open Android's per-app notification settings.
+- Denying notification permission does not silently block the experimental VPN or time monitor. The status explains that services may still run while their ongoing notices are hidden.
+- The parent controls remain labelled and reachable with TalkBack, SandFly, keyboard navigation and enlarged text.
+
 ## Speech support
 
 TalkBack and similar screen readers are Android Accessibility Services. eSpeak-NG is a Text-to-speech engine. These are different Android components: the screen reader sends speech through the currently selected TTS engine.
@@ -20,7 +27,7 @@ The speech test button initializes Android's current default engine and speaks a
 
 ## Automated checks
 
-GuardianAccessibilityTest runs on an Android 12 (API 31) emulator. It enables Espresso AccessibilityChecks, verifies the child launcher controls expose labels, enters the parent area through its labelled button, and checks that the accessibility and speech settings shortcuts are present.
+GuardianAccessibilityTest runs on an Android 12 (API 31) emulator. It enables Espresso AccessibilityChecks, verifies the child launcher controls expose labels, enters the parent area through its labelled button, checks that the notification status and settings control are present, and verifies the accessibility and speech settings shortcuts.
 
 The regular JVM test suite validates app-policy rules, the HTTPS website allowlist, separate browser time-budget arithmetic, parent-granted extra-time calculations, cumulative grant limits, local-date expiry and incremental usage-event accounting (foreground app switching, day-boundary overlap, and exclusion of protected speech packages). It also tests browser access-hour boundaries, including overnight windows and strict 24-hour input parsing. The Android 12 emulator opens the parent access-hours dialog and verifies that a 19:00-to-07:00 window is stored and calculated correctly. Android 12 emulator tests cover the parent-only extra-time and website-limit settings, verify that the learning-sites picker exposes only configured hosts, and use a hardware keyboard to verify Tab focus from search to Parent controls and Enter activation. CI runs the full instrumentation suite at the default text scale and again with Android font scale set to 1.3.
 
