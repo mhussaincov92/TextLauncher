@@ -757,6 +757,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showWebsiteEditor() {
         EditText editor = new EditText(this);
+        editor.setMinHeight(dp(56));
         editor.setSingleLine(false);
         editor.setMinLines(4);
         editor.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
@@ -868,6 +869,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showDailyTimeLimitDialog() {
         EditText minutesInput = new EditText(this);
+        minutesInput.setMinHeight(dp(56));
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.daily_limit_minutes_hint);
@@ -909,6 +911,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showGrantExtraTimeDialog() {
         EditText minutesInput = new EditText(this);
+        minutesInput.setMinHeight(dp(56));
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.extra_time_minutes_hint);
@@ -945,6 +948,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showWebsiteTimeLimitDialog() {
         EditText minutesInput = new EditText(this);
+        minutesInput.setMinHeight(dp(56));
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.website_time_limit_minutes_hint);
@@ -988,24 +992,28 @@ public final class Activity extends android.app.Activity implements
 
         TextView startLabel = new TextView(this);
         startLabel.setText(R.string.website_access_start_label);
-        fields.addView(startLabel);
         EditText startTime = new EditText(this);
+        startTime.setId(View.generateViewId());
+        startLabel.setLabelFor(startTime.getId());
+        fields.addView(startLabel);
+        startTime.setMinHeight(dp(56));
         startTime.setSingleLine(true);
         startTime.setInputType(InputType.TYPE_CLASS_TEXT);
         startTime.setHint(R.string.website_access_start_hint);
-        startTime.setContentDescription(getString(R.string.website_access_start_label));
         startTime.setText(ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
                 guardianPreferences.getWebsiteAccessWindowStartMinutes()));
         fields.addView(startTime);
 
         TextView endLabel = new TextView(this);
         endLabel.setText(R.string.website_access_end_label);
-        fields.addView(endLabel);
         EditText endTime = new EditText(this);
+        endTime.setId(View.generateViewId());
+        endLabel.setLabelFor(endTime.getId());
+        fields.addView(endLabel);
+        endTime.setMinHeight(dp(56));
         endTime.setSingleLine(true);
         endTime.setInputType(InputType.TYPE_CLASS_TEXT);
         endTime.setHint(R.string.website_access_end_hint);
-        endTime.setContentDescription(getString(R.string.website_access_end_label));
         endTime.setText(ademar.textlauncher.guardian.WebsiteAccessWindow.formatTime(
                 guardianPreferences.getWebsiteAccessWindowEndMinutes()));
         fields.addView(endTime);
