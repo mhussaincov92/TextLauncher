@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
+import android.view.View;
+import android.widget.EditText;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
@@ -26,6 +28,9 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.hamcrest.Description;
+import org.hamcrest.Matcher;
+import org.hamcrest.TypeSafeMatcher;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
@@ -34,7 +39,6 @@ import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.typeText;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
-import static androidx.test.espresso.matcher.ViewMatchers.withErrorText;
 import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
@@ -78,6 +82,21 @@ public final class FirstRunSetupRegressionTest {
             }
         }
         SystemClock.sleep(250L);
+    }
+
+    private Matcher<View> hasFieldErrorText(String expectedError) {
+        return new TypeSafeMatcher<View>() {
+            @Override
+            protected boolean matchesSafely(View view) {
+                return view instanceof EditText
+                        && expectedError.contentEquals(((EditText) view).getError());
+            }
+
+            @Override
+            public void describeTo(Description description) {
+                description.appendText("EditText error text: ").appendValue(expectedError);
+            }
+        };
     }
 
     private GuardianPreferences prepareAtStep(int step, boolean configurePin) {
