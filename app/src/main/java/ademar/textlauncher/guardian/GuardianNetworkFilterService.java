@@ -109,7 +109,6 @@ public final class GuardianNetworkFilterService extends VpnService {
         }
 
         try {
-            promoteToForeground();
             VpnService.Builder builder = new VpnService.Builder()
                     .setSession(getString(R.string.network_filter_session))
                     .addAddress(
@@ -131,6 +130,11 @@ public final class GuardianNetworkFilterService extends VpnService {
                 throw new IllegalStateException("Android did not establish the test VPN interface.");
             }
             tunnelInterface = established;
+
+            // Android 14's SYSTEM_EXEMPTED foreground type is available to an
+            // active VPN. Establish the TUN first, then promote immediately.
+            // If promotion is rejected, the catch path closes the TUN.
+            promoteToForeground();
             setState(this, STATE_ACTIVE);
         } catch (RuntimeException exception) {
             closeTunnel();
