@@ -12,6 +12,7 @@ The first prototype must not reroute ordinary internet traffic. It exists to pro
 - Call `VpnService.prepare(activity)` and show Android's system consent before activation. The app must explain the effect in plain language before launching the system screen.
 - Android normally has one active VPN service for a user/profile. Detect an active VPN where possible, explain that it must be stopped first, and never switch VPN providers silently.
 - A VPN service must declare `android.permission.BIND_VPN_SERVICE` and the `android.net.VpnService` service action.
+- On Android 14+ a VPN service that must remain active in the background needs a valid foreground-service type. The `systemExempted` type explicitly includes VPN apps configured through Android's VPN settings, and requires `FOREGROUND_SERVICE_SYSTEM_EXEMPTED`; it must not be assumed available until the system has actually registered the VPN after consent.
 - Do not enable always-on VPN, lockdown, automatic boot start or background reactivation during this prototype. Explicitly opt out of Android always-on VPN support until recovery has been proven.
 - Call `protect()` for the filter's own upstream sockets in the later forwarding stage to prevent routing loops.
 - On user stop, system revoke, process shutdown or tunnel failure, close the TUN descriptor, stop worker threads and foreground notification, and leave the device on its ordinary network.
@@ -20,6 +21,7 @@ References:
 - Android VPN guide: https://developer.android.com/develop/connectivity/vpn
 - VpnService API: https://developer.android.com/reference/android/net/VpnService
 - ConnectivityManager.getConnectionOwnerUid: https://developer.android.com/reference/android/net/ConnectivityManager#getConnectionOwnerUid(int,java.net.InetSocketAddress,java.net.InetSocketAddress)
+- Android 14 foreground-service types: https://developer.android.com/develop/background-work/services/fgs/service-types
 
 ## Staged implementation
 
@@ -44,8 +46,9 @@ References:
 - On Android 10/API 29 and later, investigate `ConnectivityManager.getConnectionOwnerUid()` for TCP and UDP connection ownership. It is only available to the active VpnService for the current user and returns an invalid UID when the owner cannot be found.
 - Do not infer ownership for ICMP or other unsupported protocols. Do not claim that every packet can be attributed to an app.
 - Android 8/9 do not have this public API. Per-app filtering must remain unavailable there until a separately reviewed fallback is implemented and tested.
+- The pure `GuardianNetworkFilterPolicy` evaluator is now implemented and covered by JVM tests. It distinguishes explicit allow/deny, no explicit rule, unknown UID, unavailable attribution and unsupported protocol. Deny wins an accidental allow/deny conflict. It is not connected to a live tunnel and does not change network traffic.
 - Map resolved UIDs to installed package names and labels without storing personal identifiers or traffic history.
-- Keep policy evaluation pure and unit-tested: explicit app deny, explicit app allow, daily window, byte quota, unknown UID and unsupported protocol must have deterministic outcomes.
+- Add time-window and byte-quota evaluation only after packet ownership and byte accounting are proven.
 - Before the real default route exists, no policy decision may affect ordinary traffic.
 
 ### Stage 3 — forwarding and DNS

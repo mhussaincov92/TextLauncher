@@ -32,6 +32,7 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
    - Prototype a local on-device Android `VpnService`; no remote server, account, cloud resolver or traffic-history collection.
    - First prove explicit user consent, tunnel establishment, stop/revoke recovery and coexistence warnings before routing real traffic.
    - Investigate per-app TCP/UDP owner mapping with `ConnectivityManager.getConnectionOwnerUid()` (Android 10/API 29+). It only supports TCP and UDP and only works for the active VpnService; unknown UIDs and unsupported protocols must have an explicit, tested policy.
+   - Pure JVM policy evaluator added in this batch: tests explicit allow/deny, deny precedence, no explicit rule, unknown UID, unsupported protocol and unavailable UID attribution. It is not wired into a VPN or live network traffic.
    - Design DNS handling separately. Cover normal DNS, DNS-over-TLS, DNS-over-HTTPS, IPv4, IPv6, and DNS failure behaviour; do not claim domain blocking from a UID-only firewall.
    - Add per-app allow/deny decisions, daily network windows and byte quotas only after packet ownership and accounting are proven.
    - Protect Little Guardian's own service sockets against routing loops. Do not interrupt TalkBack, SandFly, eSpeak-NG, emergency calling or essential system connectivity.
