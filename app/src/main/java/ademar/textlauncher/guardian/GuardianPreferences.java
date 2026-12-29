@@ -69,8 +69,18 @@ public final class GuardianPreferences {
      * A migration write failure still returns CHILD for this process; it must never
      * expose the role chooser or default a legacy installation to Parent mode.
      */
+    private String readStoredInstallRole() {
+        try {
+            return preferences.getString(KEY_INSTALL_ROLE, null);
+        } catch (ClassCastException corruptedValue) {
+            // A wrong-typed role marker is damaged data, not a startup failure.
+            // Legacy Child settings are still detected independently below.
+            return null;
+        }
+    }
+
     public synchronized GuardianInstallRole.Role getInstallRole(boolean currentlySelectedAsHome) {
-        String stored = preferences.getString(KEY_INSTALL_ROLE, null);
+        String stored = readStoredInstallRole();
         GuardianInstallRole.Role resolved = GuardianInstallRole.resolve(
                 stored, hasLegacyChildData(), currentlySelectedAsHome);
         if (resolved == GuardianInstallRole.Role.CHILD
@@ -94,7 +104,7 @@ public final class GuardianPreferences {
         if (role == GuardianInstallRole.Role.PARENT && hasLegacyChildData()) {
             return false;
         }
-        String stored = preferences.getString(KEY_INSTALL_ROLE, null);
+        String stored = readStoredInstallRole();
         if (GuardianInstallRole.Role.CHILD.getStoredValue().equals(stored)
                 || GuardianInstallRole.Role.PARENT.getStoredValue().equals(stored)) {
             return stored.equals(role.getStoredValue());

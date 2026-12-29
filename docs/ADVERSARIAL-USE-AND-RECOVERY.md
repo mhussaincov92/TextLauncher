@@ -76,7 +76,7 @@ Stop the VPN from Parent controls or its notification, or revoke it in Android V
 
 These checks protect the one-APK / two-role boundary independently of the Child-mode recovery tests:
 
-- [ ] Corrupt or unknown role data on a genuinely fresh installation returns to the explicit role chooser; it never silently selects Parent.
+- [ ] Corrupt or unknown role data on a genuinely fresh installation returns to the explicit role chooser; this includes a role preference stored with the wrong data type, which must not crash app startup or boot handling.
 - [ ] A stored Parent marker combined with any legacy Child preference resolves to Child and cannot be recommitted as Parent.
 - [ ] Opening the role-selector activity again after choosing Parent returns to Parent Key; it cannot silently switch the installation to Child or expose the Child Home entry.
 - [ ] Re-entering from the ordinary app icon preserves the selected role: Child opens Child mode; Parent opens Parent Key while the Child Home component remains disabled.

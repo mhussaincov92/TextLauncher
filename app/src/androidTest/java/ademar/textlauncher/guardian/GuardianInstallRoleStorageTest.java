@@ -120,6 +120,33 @@ public final class GuardianInstallRoleStorageTest {
     }
 
     @Test
+    public void wrongTypeRoleMarkerWithoutLegacyHistoryRemainsUnselectedAndCanBeReplaced() {
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("installation_role", true).commit();
+        assertTrue(saved);
+
+        assertEquals(GuardianInstallRole.Role.UNSELECTED,
+                preferences.getInstallRole(false));
+        assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        assertEquals(GuardianInstallRole.Role.PARENT, preferences.getInstallRole(false));
+    }
+
+    @Test
+    public void wrongTypeRoleMarkerWithLegacyChildSettingsMigratesToChild() {
+        preferences.setDailyTimeLimitEnabled(true);
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("installation_role", true).commit();
+        assertTrue(saved);
+
+        assertEquals(GuardianInstallRole.Role.CHILD, preferences.getInstallRole(false));
+        assertEquals("child", context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .getString("installation_role", null));
+    }
+
+    @Test
     public void corruptedRoleWithLegacyChildDataFailsSafeToChild() {
         preferences.setParentPin("246810");
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)

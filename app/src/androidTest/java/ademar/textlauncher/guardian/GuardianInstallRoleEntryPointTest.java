@@ -215,6 +215,26 @@ public final class GuardianInstallRoleEntryPointTest {
     }
 
     @Test
+    public void wrongTypeRoleMarkerOnBootDoesNotCrashOrCreateChildState() {
+        boolean saved = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putBoolean("installation_role", true).commit();
+        assertTrue(saved);
+        packageManager.setComponentEnabledSetting(childHomeComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+
+        new GuardianBootReceiver().onReceive(context,
+                new Intent(Intent.ACTION_BOOT_COMPLETED));
+
+        java.util.Map<String, ?> stored = context.getSharedPreferences(
+                "little_guardian_parent_settings", Context.MODE_PRIVATE).getAll();
+        assertEquals(1, stored.size());
+        assertEquals(Boolean.TRUE, stored.get("installation_role"));
+        assertEquals(GuardianInstallRole.Role.UNSELECTED,
+                preferences.getInstallRole(false));
+    }
+
+    @Test
     public void existingChildPinMigratesDirectlyToChildWithoutRoleChooser() {
         preferences.setParentPin("246810");
         try (ActivityScenario<GuardianInstallRoleActivity> scenario =
