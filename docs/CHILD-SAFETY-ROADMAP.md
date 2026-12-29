@@ -14,23 +14,29 @@ This is a practical, staged roadmap. Accessibility, offline-first operation, cle
 
 ## First-run setup
 
-- **Complete in the feature branch:** the seven-step first-run wizard, Home-role choice, next-boot hand-off, local draft recovery, explicit Usage Access round-trip, review and final save are implemented.
-- Android 12/API 31 CI passed 32 instrumentation tests at normal font scale and the same 32 at 1.3× font scale in workflow run 52421696531. Coverage includes invalid PIN/host/time inputs, Usage Access denial and grant, reboot gating, persistence, duplicate Finish, recreation, rotation and accessibility checks.
+- **Implemented in the feature branch:** the seven-step first-run wizard, Home-role choice, next-boot hand-off, local draft recovery, explicit Usage Access round-trip, review and final save.
+- Workflow run 52421696531 passed 32 instrumentation tests at normal font scale and the same 32 at 1.3× font scale.
+- A later 37-test run (52424230346) built the app and passed compilation/JVM tests but had 17 Espresso `RootViewWithoutFocusException` failures. The failed roots all reported `has-window-focus=false`; they did not expose 17 distinct product assertions failing.
+- Test execution now uses Android Test Orchestrator 1.6.1 with app-data clearing between test invocations. The workflow also uploads instrumentation reports even when UI tests fail. The orchestrated run still needs to pass at both font scales before the focus issue is marked resolved.
 - The wizard does not provision Device Owner or apply lockdown policies. Stronger device-management policies remain a separate, parent-initiated phase after rollback and recovery are tested.
 - Real TalkBack, SandFly and eSpeak-NG speech interaction still requires manual testing on the Unisoc tablet; emulator success is not a substitute.
 
 ## Next feature batches
 
 1. **Browser and internet boundaries**
-   - Test HTTPS-only navigation, redirects, nested frames, deceptive hostnames, custom schemes, certificate failures, pop-ups, downloads and permission prompts.
-   - Consider parent-selectable exact-host versus subdomain matching.
-   - Extend the current daily browser-hours control to school-day/weekend-specific schedules and explicit daylight-saving/time-zone-change tests.
+   - Core WebView navigation protections and parent-selectable exact-host/subdomain matching are implemented.
+   - Remaining browser work includes school-day/weekend access schedules and daylight-saving/time-zone-change tests.
+   - Keep browser-only policy clearly separate from device-wide network filtering.
 
-2. **Whole-device and per-app internet controls**
-   - Prototype a local on-device network filter, with no remote server, account or traffic logging.
-   - Test per-app allow/deny rules, daily network windows and quotas, DNS behaviour, IPv4/IPv6, reboot recovery and fail-safe behaviour.
-   - Android uses a special VPN permission and only one active VPN service at a time in normal use. The app must explain this, ask explicitly, and never silently replace an existing VPN.
-   - Do not claim that the browser whitelist controls traffic from other applications.
+2. **Whole-device and per-app internet controls — current development area**
+   - Prototype a local on-device Android `VpnService`; no remote server, account, cloud resolver or traffic-history collection.
+   - First prove explicit user consent, tunnel establishment, stop/revoke recovery and coexistence warnings before routing real traffic.
+   - Investigate per-app TCP/UDP owner mapping with `ConnectivityManager.getConnectionOwnerUid()` (Android 10/API 29+). It only supports TCP and UDP and only works for the active VpnService; unknown UIDs and unsupported protocols must have an explicit, tested policy.
+   - Design DNS handling separately. Cover normal DNS, DNS-over-TLS, DNS-over-HTTPS, IPv4, IPv6, and DNS failure behaviour; do not claim domain blocking from a UID-only firewall.
+   - Add per-app allow/deny decisions, daily network windows and byte quotas only after packet ownership and accounting are proven.
+   - Protect Little Guardian's own service sockets against routing loops. Do not interrupt TalkBack, SandFly, eSpeak-NG, emergency calling or essential system connectivity.
+   - Never silently replace an existing VPN. Explain Android's one-active-VPN constraint and require the parent's explicit confirmation through Android's VPN consent flow.
+   - Do not enable always-on VPN, lockdown, auto-start after reboot or fail-closed device-wide policy in this prototype. Prove manual stop/revoke and network restoration first.
 
 3. **Bedtime and routines**
    - Parent-configured quiet hours and school-day/weekend schedules.
