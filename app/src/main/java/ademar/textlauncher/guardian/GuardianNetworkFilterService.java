@@ -12,6 +12,8 @@ import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.net.VpnService;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 
 import java.io.IOException;
@@ -142,10 +144,13 @@ public final class GuardianNetworkFilterService extends VpnService {
     private void promoteToForeground() {
         createNotificationChannel();
         Notification notification = buildNotification();
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            // SYSTEM_EXEMPTED is an Android 14+ type. The app must have been
+            // granted VPN consent, which registers it as a VPN integration.
             startForeground(NOTIFICATION_ID, notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED);
         } else {
+            // Before Android 14, use the platform-compatible foreground API.
             startForeground(NOTIFICATION_ID, notification);
         }
     }
@@ -213,10 +218,14 @@ public final class GuardianNetworkFilterService extends VpnService {
 
     @Override
     public void onRevoke() {
+        // Android may invoke onRevoke() on a binder thread. Close the TUN
+        // immediately, then perform service/notification lifecycle work on main.
         closeTunnel();
         setState(this, STATE_OFF);
-        stopForeground(STOP_FOREGROUND_REMOVE);
-        super.onRevoke();
+        new Handler(Looper.getMainLooper()).post(() -> {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        });
     }
 
     @Override

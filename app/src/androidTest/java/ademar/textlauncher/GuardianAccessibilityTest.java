@@ -372,7 +372,7 @@ public final class GuardianAccessibilityTest {
         Intent intent = new Intent(VpnService.SERVICE_INTERFACE)
                 .setPackage(context.getPackageName());
         ResolveInfo resolved = context.getPackageManager().resolveService(intent,
-                PackageManager.MATCH_DEFAULT_ONLY);
+                PackageManager.MATCH_DEFAULT_ONLY | PackageManager.GET_META_DATA);
 
         assertTrue("The VPN service must be registered with Android", resolved != null);
         assertTrue("Only Android may bind to the VPN service",

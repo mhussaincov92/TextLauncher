@@ -30,7 +30,7 @@ References:
 - **Implemented in the feature branch:** a clearly labelled parent-only control explains the test before showing Android's VPN permission screen; Start and Stop are separate actions.
 - The app checks the tracked Android networks for an existing VPN transport and refuses to replace one automatically. This is a best-effort check; it does not identify a VPN provider or defeat per-app VPN exclusions.
 - The service establishes one local IPv4 interface address, `10.77.0.1/32`, and deliberately configures zero routes and zero DNS servers. There is no packet reader, packet writer, forwarding socket or filtering engine in this stage.
-- A foreground notification says that no routes or DNS servers are installed. The parent screen reports the service state and provides Stop.
+- A foreground notification says that no routes or DNS servers are installed. The parent screen reports the service state and provides Stop. On Android 14+, the service requests the `systemExempted` foreground-service type only after VPN consent; before Android 14 it uses the two-argument foreground API. If Android rejects the service type, startup fails closed and the error is shown.
 - Android VPN revocation closes the TUN descriptor and stops the service. Service destruction and explicit Stop also close the descriptor and remove the notification.
 - Always-on VPN support is explicitly disabled and there is no boot receiver action for this service.
 - JVM tests assert that the tunnel plan has no routes and no DNS servers. Android instrumentation checks the VPN service permission, disabled always-on metadata, and the accessible no-traffic explanation.
