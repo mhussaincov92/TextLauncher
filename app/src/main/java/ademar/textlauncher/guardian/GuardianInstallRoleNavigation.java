@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.widget.Toast;
@@ -21,12 +22,25 @@ public final class GuardianInstallRoleNavigation {
      */
     public static boolean isCurrentlySelectedAsHome(Context context) {
         try {
+            PackageManager manager = context.getPackageManager();
             Intent homeIntent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-            ResolveInfo resolved = context.getPackageManager()
-                    .resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
-            return resolved != null && resolved.activityInfo != null
+            ResolveInfo resolved = manager.resolveActivity(
+                    homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+            boolean selected = resolved != null && resolved.activityInfo != null
                     && context.getPackageName().equals(resolved.activityInfo.packageName);
-        } catch (RuntimeException unavailable) {
+            if (!selected) {
+                return false;
+            }
+
+            // A fresh installation may be selected as Home before its first
+            // launch. Preserve migration only for a package that has actually
+            // received an update since its original installation.
+            PackageInfo installed = manager.getPackageInfo(context.getPackageName(), 0);
+            return GuardianInstallRole.isLegacyHomeSelection(
+                    true, installed.firstInstallTime, installed.lastUpdateTime);
+        } catch (PackageManager.NameNotFoundException | RuntimeException unavailable) {
+            // If Android cannot report package metadata, preserve an old Home
+            // installation rather than risking a surprise Parent role.
             return true;
         }
     }

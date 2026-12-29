@@ -3,6 +3,8 @@ package ademar.textlauncher.guardian;
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 public final class GuardianInstallRoleTest {
     @Test
@@ -21,6 +23,26 @@ public final class GuardianInstallRoleTest {
     public void existingHomeSelectionMigratesToChildRole() {
         assertEquals(GuardianInstallRole.Role.CHILD,
                 GuardianInstallRole.resolve(null, false, true));
+    }
+
+    @Test
+    public void freshInstallSelectedAsHomeStillNeedsRoleChoice() {
+        assertFalse(GuardianInstallRole.isLegacyHomeSelection(true, 1000L, 1000L));
+    }
+
+    @Test
+    public void upgradedExistingHomeSelectionMigratesToChild() {
+        assertTrue(GuardianInstallRole.isLegacyHomeSelection(true, 1000L, 2000L));
+    }
+
+    @Test
+    public void unavailableInstallTimestampsFailSafeToLegacyChild() {
+        assertTrue(GuardianInstallRole.isLegacyHomeSelection(true, 0L, 0L));
+    }
+
+    @Test
+    public void nonHomeInstallationDoesNotMigrateFromHomeEvidence() {
+        assertFalse(GuardianInstallRole.isLegacyHomeSelection(false, 1000L, 2000L));
     }
 
     @Test

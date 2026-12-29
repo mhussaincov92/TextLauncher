@@ -27,6 +27,25 @@ public final class GuardianInstallRole {
     }
 
     /**
+     * A Home selection is legacy evidence only when this package was actually
+     * updated after its original installation. A fresh installation can be
+     * selected as Home before its first app launch; it must still receive the
+     * Child/Parent role choice. If package timestamps cannot be read, callers
+     * fail safe by treating the Home selection as legacy.
+     */
+    public static boolean isLegacyHomeSelection(boolean currentlySelectedAsHome,
+                                                long firstInstallTime,
+                                                long lastUpdateTime) {
+        if (!currentlySelectedAsHome) {
+            return false;
+        }
+        if (firstInstallTime <= 0L || lastUpdateTime <= 0L) {
+            return true;
+        }
+        return lastUpdateTime != firstInstallTime;
+    }
+
+    /**
      * Explicit valid choices win. Otherwise, any legacy child data or current
      * Home selection migrates the installation to CHILD. Only a genuinely new
      * installation with no child evidence is offered the role selector.

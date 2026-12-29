@@ -47,10 +47,10 @@ This provides the "one app" experience without giving the child installation acc
 
 ## Installation-role implementation status
 
-The first role-model batch now adds a persisted \`CHILD\` / \`PARENT\` choice and a pure role-resolution policy.
+The first role-model batch adds a persisted `CHILD` / `PARENT` choice and a pure role-resolution policy. Home-based migration distinguishes a genuinely fresh package from an upgraded installation using Android's first-install and last-update timestamps.
 
 - An installation with existing child preferences migrates to \`CHILD\`.
-- An installation already selected as the Android Home app migrates to \`CHILD\`, even if its preference file is empty.
+- An existing installation already selected as the Android Home app migrates to `CHILD` when package metadata shows it has been updated since its original install, even if its preference file is empty. A genuinely fresh install still receives the role selector even if someone selects it as Home before first launch. If Android cannot report the install timestamps, migration fails safe to `CHILD`.
 - An explicit stored role is preserved.
 - Missing or damaged role data never silently becomes \`PARENT\`.
 - A new Parent selection is refused while legacy child settings exist.
