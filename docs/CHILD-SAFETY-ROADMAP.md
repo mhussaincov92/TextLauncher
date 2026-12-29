@@ -99,6 +99,8 @@ Validation state: the recovery work is now covered by successful automatic workf
 
 ## Parent-held offline recovery key — current next development area
 
+The installation decision is recorded in [PARENT-KEY-INSTALL-EXPERIENCE.md](PARENT-KEY-INSTALL-EXPERIENCE.md): use one Android APK with two roles (Child's device / Parent's phone), rather than a separately listed companion product. The parent role must never request Home, Device Owner, Usage Access or VPN setup. Dynamic QR approval still requires signing software on the parent phone; its ordinary camera alone cannot sign a request. iPhone support is a separate future platform task. Android 11+ supports per-use key authentication with device-credential fallback; Android 9–10 need a supported strong biometric for this crypto-backed signing flow. A parent phone without an acceptable authenticator must not silently get a weaker key. See the install-experience document for the compatibility detail.
+
 The design and first pure-Java protocol core are documented in [PARENT-KEY-PROTOCOL.md](PARENT-KEY-PROTOCOL.md).
 
 - Protocol v1 defines a 90-second, nonce-based challenge timed against the child device's monotonic elapsed clock (not editable wall time), and a signed response bound to one installation, one action and one monotonically increasing counter.
