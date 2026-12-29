@@ -376,14 +376,22 @@ public final class Activity extends android.app.Activity implements
         dialog.show();
     }
 
+    private void setAccessibleDialogInputHeight(EditText field) {
+        // Dialog content can measure EditText backgrounds shorter than their
+        // minHeight. An explicit layout height keeps the actual touch target
+        // above Android's 48dp baseline.
+        int height = dp(56);
+        field.setMinHeight(height);
+        field.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height));
+    }
+
     private EditText pinField() {
         EditText field = new EditText(this);
         field.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         field.setSingleLine(true);
-        // Keep the PIN entry comfortably larger than Android's 48dp minimum
-        // touch target so it remains usable with motor and accessibility aids.
-        field.setMinHeight(dp(56));
         field.setPadding(dp(12), dp(8), dp(12), dp(8));
+        setAccessibleDialogInputHeight(field);
         return field;
     }
 
@@ -869,7 +877,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showDailyTimeLimitDialog() {
         EditText minutesInput = new EditText(this);
-        minutesInput.setMinHeight(dp(56));
+        setAccessibleDialogInputHeight(minutesInput);
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.daily_limit_minutes_hint);
@@ -911,7 +919,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showGrantExtraTimeDialog() {
         EditText minutesInput = new EditText(this);
-        minutesInput.setMinHeight(dp(56));
+        setAccessibleDialogInputHeight(minutesInput);
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.extra_time_minutes_hint);
@@ -948,7 +956,7 @@ public final class Activity extends android.app.Activity implements
 
     private void showWebsiteTimeLimitDialog() {
         EditText minutesInput = new EditText(this);
-        minutesInput.setMinHeight(dp(56));
+        setAccessibleDialogInputHeight(minutesInput);
         minutesInput.setSingleLine(true);
         minutesInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         minutesInput.setHint(R.string.website_time_limit_minutes_hint);
@@ -996,7 +1004,7 @@ public final class Activity extends android.app.Activity implements
         startTime.setId(View.generateViewId());
         startLabel.setLabelFor(startTime.getId());
         fields.addView(startLabel);
-        startTime.setMinHeight(dp(56));
+        setAccessibleDialogInputHeight(startTime);
         startTime.setSingleLine(true);
         startTime.setInputType(InputType.TYPE_CLASS_TEXT);
         startTime.setHint(R.string.website_access_start_hint);
@@ -1010,7 +1018,7 @@ public final class Activity extends android.app.Activity implements
         endTime.setId(View.generateViewId());
         endLabel.setLabelFor(endTime.getId());
         fields.addView(endLabel);
-        endTime.setMinHeight(dp(56));
+        setAccessibleDialogInputHeight(endTime);
         endTime.setSingleLine(true);
         endTime.setInputType(InputType.TYPE_CLASS_TEXT);
         endTime.setHint(R.string.website_access_end_hint);

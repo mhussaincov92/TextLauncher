@@ -259,7 +259,7 @@ public final class GuardianAccessibilityTest {
             onView(withText(R.string.parent_controls))
                     .perform(scrollTo())
                     .check(matches(isDisplayed()));
-            pressBack();
+            onView(withText(R.string.parent_controls)).perform(pressBack());
             onView(withId(R.id.open_parent_controls)).check(matches(isDisplayed()));
         }
     }
