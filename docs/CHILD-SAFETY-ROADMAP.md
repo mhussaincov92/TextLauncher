@@ -80,3 +80,19 @@ Use the Android 12 API 31 emulator for repeatable UI, settings, browser-policy a
 ## Known boundary
 
 The current browser controls and browser-only timer apply to Little Guardian's own WebView. They do not stop an approved app from using its own sockets, embedded browser or network service. Whole-device internet control is not implemented until the local network-filter prototype is built, permissioned and proven on the emulator.
+
+
+## Adversarial-use and recovery gate
+
+See [ADVERSARIAL-USE-AND-RECOVERY.md](ADVERSARIAL-USE-AND-RECOVERY.md) for the threat model, normal-use ladder, and red-team checklist.
+
+Current recovery changes on this branch:
+- Device Owner activation and rollback now use a synchronous write-ahead state marker. A process killed between Android policy calls is detected on the next app launch and triggers rollback before the child screen or first-run wizard is shown.
+- Parent controls now have a clearly labelled **Restore normal phone use** action. It stops the local usage monitor and requests that the experimental VPN stop, then independently removes each kiosk policy and opens Android Home settings only when rollback succeeds.
+- Failed rollback remains visible and leaves **Retry safe recovery** available.
+- Setup preparation, restart guidance, and the wizard welcome page now provide a confirmed cancel route. It clears the setup boot trigger and drafts, keeps the existing PIN, and opens Android Home settings.
+- Device Owner Lock Task now retains the Android Global Actions power menu. Child-mode policy must not suppress the physical power-off/restart route.
+
+Validation state: commits 81657c7, 3869440, and e7af7ff have been pushed to this feature branch. Their automatic Actions runs must pass before these changes are called verified. Action #75's notification Stop test passed; its force-stop test killed the in-process instrumentation runner itself, so that test was removed and actual host-driven / physical-device force-stop recovery remains a required acceptance check.
+
+**Important blocker:** the in-app recovery button still requires the parent's PIN. There is no independent offline recovery credential yet. Do not provision Device Owner on an everyday family device until a separate, parent-held recovery method is designed and physically tested. The ordinary preview mode remains the safe test mode for the S4 mini and Moto G55 until then.
