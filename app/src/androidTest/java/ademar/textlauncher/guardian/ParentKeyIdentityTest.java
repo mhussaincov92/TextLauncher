@@ -17,7 +17,6 @@ import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -93,7 +92,6 @@ public final class ParentKeyIdentityTest {
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
             assertThrows(GeneralSecurityException.class,
                     () -> ParentKeyIdentity.createSigningKey(context));
-            KeyStore store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);
             assertEquals("A failed key-creation attempt must not change the existing alias",
                     existedBefore, store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
