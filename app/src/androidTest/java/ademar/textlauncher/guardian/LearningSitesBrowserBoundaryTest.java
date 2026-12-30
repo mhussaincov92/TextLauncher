@@ -14,6 +14,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
+import android.webkit.SafeBrowsingResponse;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.ServiceWorkerController;
@@ -32,9 +33,12 @@ import java.util.Collections;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Before;
 import org.junit.Test;
+import org.junit.Assume;
 import org.junit.runner.RunWith;
 
 import static org.junit.Assert.assertEquals;
@@ -244,8 +248,21 @@ public final class LearningSitesBrowserBoundaryTest {
         }
     }
 
+    private boolean startSafeBrowsingAndAwait() throws InterruptedException {
+        CountDownLatch initialized = new CountDownLatch(1);
+        AtomicBoolean available = new AtomicBoolean(false);
+        WebView.startSafeBrowsing(context.getApplicationContext(), success -> {
+            available.set(Boolean.TRUE.equals(success));
+            initialized.countDown();
+        });
+        assertTrue("WebView Safe Browsing warm-up must return a result",
+                initialized.await(10, TimeUnit.SECONDS));
+        return available.get();
+    }
+
     @Test
-    public void safeBrowsingIsEnabledWhenTheActiveProviderSupportsIt() throws Exception {
+    public void safeBrowsingWarmupAndEffectiveWebViewSettingAreReportedSeparately()
+            throws Exception {
         String tag = "LittleGuardianWebViewTest";
         PackageInfo provider = WebView.getCurrentWebViewPackage();
         String providerDescription = provider == null
@@ -270,17 +287,10 @@ public final class LearningSitesBrowserBoundaryTest {
         Log.i(tag, "PACKAGE_VERIFIER_USER_CONSENT_SECURE_HINT=" + verifierConsentHint
                 + "; UPLOAD_APK_ENABLE_GLOBAL_HINT=" + apkUploadHint
                 + "; PACKAGE_VERIFIER_ENABLED_GLOBAL_HINT=" + verifierEnabledHint
-                + "; NOTE=these Settings values are diagnostic hints only, not proof of WebView consent");
+                + "; NOTE=diagnostic hints only; Chromium M69 asks PlatformServiceBridge "
+                + "for the actual Verify Apps consent result");
 
-        CountDownLatch initialized = new CountDownLatch(1);
-        AtomicBoolean safeBrowsingAvailable = new AtomicBoolean(false);
-        WebView.startSafeBrowsing(context.getApplicationContext(), success -> {
-            safeBrowsingAvailable.set(Boolean.TRUE.equals(success));
-            initialized.countDown();
-        });
-
-        assertTrue("WebView Safe Browsing initialization must return a result",
-                initialized.await(10, TimeUnit.SECONDS));
+        boolean warmupSucceeded = startSafeBrowsingAndAwait();
 
         try (ActivityScenario<LearningSitesActivity> scenario =
                      ActivityScenario.launch(LearningSitesActivity.class)) {
@@ -294,28 +304,102 @@ public final class LearningSitesBrowserBoundaryTest {
                 boolean afterExplicitEnable =
                         settingProbe.getSettings().getSafeBrowsingEnabled();
 
-                WebView view = activity.createWebView();
-                boolean activityViewSetting = view.getSettings().getSafeBrowsingEnabled();
-                Log.i(tag, "SAFE_BROWSING_INITIALIZED=" + safeBrowsingAvailable.get()
+                WebView learningSitesView = activity.createWebView();
+                boolean learningSitesEnabled =
+                        learningSitesView.getSettings().getSafeBrowsingEnabled();
+                Log.i(tag, "SAFE_BROWSING_WARMUP_SUCCEEDED=" + warmupSucceeded
                         + "; RAW_WEBVIEW_INITIAL=" + initialSetting
                         + "; RAW_WEBVIEW_AFTER_SET_FALSE=" + afterExplicitDisable
                         + "; RAW_WEBVIEW_AFTER_SET_TRUE=" + afterExplicitEnable
-                        + "; LEARNING_SITES_WEBVIEW_SETTING=" + activityViewSetting);
+                        + "; LEARNING_SITES_EFFECTIVE_SETTING=" + learningSitesEnabled);
+
+                assertFalse("An explicit per-WebView Safe Browsing disable must read back false",
+                        afterExplicitDisable);
+
+                if (warmupSucceeded && !learningSitesEnabled) {
+                    Log.w(tag, "SAFE_BROWSING_NOT_EFFECTIVE: provider warm-up succeeded, "
+                            + "but the WebView getter is gated off by the provider's resolved "
+                            + "user-consent or provider policy. Do not claim threat checking is active.");
+                } else if (!warmupSucceeded) {
+                    Log.w(tag, "SAFE_BROWSING_WARMUP_UNAVAILABLE: provider did not confirm "
+                            + "Safe Browsing warm-up. Do not claim threat checking is active.");
+                } else {
+                    Log.i(tag, "SAFE_BROWSING_EFFECTIVE_SETTING_ENABLED: behavioral probe "
+                            + "will verify that a known test threat is blocked.");
+                }
 
                 settingProbe.destroy();
-                view.destroy();
+                learningSitesView.destroy();
+            });
+        }
+    }
 
-                if (safeBrowsingAvailable.get()) {
-                    assertTrue("Provider initialization succeeded, but Learning Sites WebView "
-                                    + "reports Safe Browsing disabled. See preceding "
-                                    + "LittleGuardianWebViewTest diagnostics.",
-                            activityViewSetting);
-                } else {
-                    Log.w(tag, "SAFE_BROWSING_INITIALIZATION_UNAVAILABLE: the provider did not "
-                            + "confirm Safe Browsing initialization; do not claim this additional "
-                            + "protection is active.");
+    @Test
+    public void safeBrowsingBlocksChromiumDocumentedMalwareTestUrlWhenEffective()
+            throws Exception {
+        String testUrl = "chrome://safe-browsing/match?type=malware";
+        boolean warmupSucceeded = startSafeBrowsingAndAwait();
+        Assume.assumeTrue(
+                "Skipped: this WebView provider did not confirm Safe Browsing warm-up",
+                warmupSucceeded);
+
+        CountDownLatch safeBrowsingHit = new CountDownLatch(1);
+        AtomicInteger threatType = new AtomicInteger(-1);
+        AtomicReference<String> blockedUrl = new AtomicReference<>();
+        AtomicBoolean effectiveSetting = new AtomicBoolean(false);
+        AtomicReference<WebView> probeView = new AtomicReference<>();
+
+        try (ActivityScenario<LearningSitesActivity> scenario =
+                     ActivityScenario.launch(LearningSitesActivity.class)) {
+            scenario.onActivity(activity -> {
+                // Reuse the actual Learning Sites WebView settings, but replace its client
+                // only for this provider-level internal test URL. The production HTTPS
+                // allowlist remains unchanged and is still independently tested above.
+                WebView view = activity.createWebView();
+                probeView.set(view);
+                effectiveSetting.set(view.getSettings().getSafeBrowsingEnabled());
+                if (!effectiveSetting.get()) {
+                    view.destroy();
+                    probeView.set(null);
+                    return;
+                }
+
+                view.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onSafeBrowsingHit(
+                            WebView webView,
+                            WebResourceRequest request,
+                            int detectedThreatType,
+                            SafeBrowsingResponse response) {
+                        blockedUrl.set(request.getUrl().toString());
+                        threatType.set(detectedThreatType);
+                        response.backToSafety(false);
+                        safeBrowsingHit.countDown();
+                    }
+                });
+                view.loadUrl(testUrl);
+            });
+
+            Assume.assumeTrue(
+                    "Skipped: provider reports Safe Browsing disabled for the Learning Sites WebView",
+                    effectiveSetting.get());
+
+            boolean wasBlocked = safeBrowsingHit.await(20, TimeUnit.SECONDS);
+            scenario.onActivity(activity -> {
+                WebView view = probeView.get();
+                if (view != null) {
+                    view.stopLoading();
+                    view.destroy();
+                    probeView.set(null);
                 }
             });
+
+            assertTrue("Effective Safe Browsing did not report the Chromium malware test URL",
+                    wasBlocked);
+            assertEquals("The provider reported a different URL for the malware test hit",
+                    testUrl, blockedUrl.get());
+            assertEquals("The provider did not classify the test hit as malware",
+                    WebViewClient.SAFE_BROWSING_THREAT_MALWARE, threatType.get());
         }
     }
 
