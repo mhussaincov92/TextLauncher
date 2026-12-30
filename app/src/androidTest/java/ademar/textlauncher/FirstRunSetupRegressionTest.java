@@ -196,28 +196,45 @@ public final class FirstRunSetupRegressionTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    private boolean isExpectedDestroyedActivityScenarioFailure(IllegalStateException failure) {
+        String message = failure.getMessage();
+        return message != null && message.contains("Activity has been destroyed already");
+    }
+
     private void resumeWizardExpectingRoleRedirect(
             ActivityScenario<FirstRunSetupActivity> scenario, int destinationTitle) {
-        // Starting Parent Key / the role chooser happens asynchronously from
-        // onResume. Wait until that destination is actually visible before
-        // asking ActivityScenario to observe the old wizard's final state.
-        scenario.moveToState(Lifecycle.State.RESUMED);
+        // Returning to the wizard triggers the role check in onResume. That
+        // check starts the correct destination and calls finish() on the stale
+        // Child wizard. ActivityScenario can therefore report that the old
+        // Activity was already destroyed while processing this very transition.
+        boolean wizardFinishedByRoleRedirect = false;
+        try {
+            scenario.moveToState(Lifecycle.State.RESUMED);
+        } catch (IllegalStateException lifecycleFailure) {
+            assertTrue("Unexpected ActivityScenario failure while resuming the wizard: "
+                            + lifecycleFailure,
+                    isExpectedDestroyedActivityScenarioFailure(lifecycleFailure));
+            wizardFinishedByRoleRedirect = true;
+        }
+
+        // Espresso waits for the destination Activity to become visible even
+        // when ActivityScenario observed the old Activity's destruction first.
         onView(withText(destinationTitle)).check(matches(isDisplayed()));
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
 
-        boolean wizardFinishedByRoleRedirect = false;
-        try {
-            // The second lifecycle request is intentional: the first request
-            // may return while startActivity/finish are still being processed.
-            scenario.moveToState(Lifecycle.State.RESUMED);
-        } catch (AssertionError lifecycleFailure) {
-            String message = lifecycleFailure.getMessage();
-            if (message == null
-                    || !message.contains("last lifecycle transition = \"DESTROYED\"")) {
-                throw lifecycleFailure;
+        if (!wizardFinishedByRoleRedirect) {
+            try {
+                // If the first transition returned before finish() completed,
+                // a second lifecycle request must now observe DESTROYED.
+                scenario.moveToState(Lifecycle.State.RESUMED);
+            } catch (IllegalStateException lifecycleFailure) {
+                assertTrue("Unexpected ActivityScenario failure after role redirect: "
+                                + lifecycleFailure,
+                        isExpectedDestroyedActivityScenarioFailure(lifecycleFailure));
+                wizardFinishedByRoleRedirect = true;
             }
-            wizardFinishedByRoleRedirect = true;
         }
+
         assertTrue("The stale Child wizard must finish when the installation role changes",
                 wizardFinishedByRoleRedirect);
     }
