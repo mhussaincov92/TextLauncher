@@ -102,13 +102,19 @@ The diagnostic question has two distinct parts:
 
 At the time of the first matrix setup, the app manifest had no `android.webkit.WebView.EnableSafeBrowsing=false` metadata. The Android 9 provider recorded by earlier CI runs was `com.android.chrome` version `69.0.3497.100`. New instrumentation diagnostics now record the provider/build, effective application metadata, GMS and Play Store package presence/enabled/version state, non-authoritative package-verifier setting hints, and the getter before and after explicit `setSafeBrowsingEnabled(false/true)` calls. The existing assertion remains in place when initialization reports success.
 
-Chromium's current Safe Browsing implementation notes explain that, for its GMS-based downstream WebView implementation, missing/disabled/out-of-date Google Play Services prevents real Safe Browsing checks (apart from test-only hard-coded URLs), and the user must opt into Google Play Protect's Verify Apps setting. This is a credible investigation lead, **not yet a proven explanation for the specific Android 9 WebView 69 provider**. Do not infer Play Protect consent from the package-verifier Settings values logged by the test.
+A more specific Chromium source-level mechanism now gives us a strong explanation to test. In a retrieved Chromium `AwSettings` source revision, `getSafeBrowsingEnabled()` first checks the provider's resolved Safe Browsing user opt-in; if that preference is known to be false, it returns false even when the per-WebView `mSafeBrowsingEnabled` value was explicitly set true. The associated `AwSafeBrowsingConfigHelper` implementation resolves that preference using Android's Secure `package_verifier_user_consent` and Global `upload_apk_enable` settings. This is exactly the kind of global-consent override that could produce "initialisation callback true, instance getter false".
+
+However, the source revision retrieved is not yet matched conclusively to the installed `com.android.chrome 69.0.3497.100` binary. Treat it as a source-backed hypothesis rather than a final diagnosis until the next API 28 run shows the values and setter round-trip. The new test and emulator script now read the consent key from the **Secure** namespace and the upload setting from the **Global** namespace. They only log these values; they do not change user or system consent.
+
+Chromium's current Safe Browsing guidance also says that, for its GMS-based downstream WebView implementation, missing/disabled/out-of-date Google Play Services prevents real Safe Browsing checks (apart from test-only hard-coded URLs), and the user must opt into Google Play Protect's Verify Apps setting. That remains an additional provider-specific condition to check. Do not infer the user's consent from GMS package presence alone.
 
 A later behavioral probe should use Chromium's documented hard-coded Safe Browsing test URL in an isolated WebView and observe the Safe Browsing callback/interstitial. This is a test-only URL, not a production browsing destination. Preserve the app's independent HTTPS host allowlist checks; they do not substitute for malicious-site reputation checking.
 
 References:
 - [Android WebView Safe Browsing API](https://developer.android.com/reference/android/webkit/WebView#startSafeBrowsing(android.content.Context,android.webkit.ValueCallback))
-- [Chromium Android WebView Safe Browsing implementation and consent requirements](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/safe_browsing/README.md)
+- [Chromium Android WebView Safe Browsing implementation and GMS/Verify Apps requirements](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/safe_browsing/README.md)
+- [Chromium AwSettings getter showing the user-opt-in override](https://chromium.googlesource.com/chromium/src/+/f311a84728272e30979432e8474089b3db3c67df/android_webview/java/src/org/chromium/android_webview/AwSettings.java)
+- [Chromium change introducing the GMS/Android settings-backed Safe Browsing helper](https://chromium.googlesource.com/chromium/src/%2B/59592eaa98..170acb7bb1)
 - [Chromium's documented hard-coded Safe Browsing test URLs](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/safe_browsing/README.md#hard-coded-urls)
 
 ### Emulator matrix harness correction
