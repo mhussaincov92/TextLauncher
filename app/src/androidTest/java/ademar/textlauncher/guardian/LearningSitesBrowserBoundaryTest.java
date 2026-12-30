@@ -1,8 +1,10 @@
 package ademar.textlauncher.guardian;
 
 import android.content.Context;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.os.Message;
+import android.util.Log;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -22,6 +24,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.time.LocalTime;
 import java.util.Collections;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.Before;
@@ -204,6 +208,45 @@ public final class LearningSitesBrowserBoundaryTest {
         }
     }
 
+
+    @Test
+    public void safeBrowsingIsEnabledWhenTheActiveProviderSupportsIt() throws Exception {
+        CountDownLatch initialized = new CountDownLatch(1);
+        AtomicBoolean safeBrowsingAvailable = new AtomicBoolean(false);
+        WebView.startSafeBrowsing(context.getApplicationContext(), success -> {
+            safeBrowsingAvailable.set(Boolean.TRUE.equals(success));
+            initialized.countDown();
+        });
+
+        assertTrue("WebView Safe Browsing initialization must return a result",
+                initialized.await(10, TimeUnit.SECONDS));
+
+        PackageInfo provider = WebView.getCurrentWebViewPackage();
+        String providerDescription = provider == null
+                ? "unknown WebView provider"
+                : provider.packageName + " " + provider.versionName
+                        + " (versionCode " + provider.versionCode + ")";
+        Log.i("LittleGuardianWebViewTest",
+                "SAFE_BROWSING_INITIALIZED=" + safeBrowsingAvailable.get()
+                        + "; PROVIDER=" + providerDescription);
+
+        try (ActivityScenario<LearningSitesActivity> scenario =
+                     ActivityScenario.launch(LearningSitesActivity.class)) {
+            scenario.onActivity(activity -> {
+                WebView view = activity.createWebView();
+                if (safeBrowsingAvailable.get()) {
+                    assertTrue("A provider that initialized Safe Browsing must leave it enabled",
+                            view.getSettings().getSafeBrowsingEnabled());
+                } else {
+                    Log.w("LittleGuardianWebViewTest",
+                            "SAFE_BROWSING_UNAVAILABLE: this provider cannot confirm Safe Browsing; "
+                                    + "do not claim this extra protection is active.");
+                }
+                view.destroy();
+            });
+        }
+    }
+
     @Test
     public void webViewSettingsDisableLocalFilesMixedContentPopupsAndThirdPartyCookies() {
         try (ActivityScenario<LearningSitesActivity> scenario =
@@ -218,7 +261,8 @@ public final class LearningSitesBrowserBoundaryTest {
                 assertFalse(settings.getAllowContentAccess());
                 assertFalse(settings.getJavaScriptCanOpenWindowsAutomatically());
                 assertFalse(settings.supportMultipleWindows());
-                assertTrue(settings.getSafeBrowsingEnabled());
+                // Safe Browsing support belongs to the active WebView provider.
+                // Its startup result and enabled setting are checked separately below.
                 assertTrue(settings.getMixedContentMode() == WebSettings.MIXED_CONTENT_NEVER_ALLOW);
                 assertFalse(android.webkit.CookieManager.getInstance()
                         .acceptThirdPartyCookies(view));
