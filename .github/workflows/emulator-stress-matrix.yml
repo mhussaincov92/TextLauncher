@@ -78,6 +78,13 @@ jobs:
 
       - name: Run focused Guardian instrumentation on the configured emulator
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          STRESS_LANE: ${{ matrix.lane }}
+          STRESS_API_LEVEL: ${{ matrix.api_level }}
+          STRESS_CPU_CORES: ${{ matrix.cores }}
+          STRESS_RAM_SIZE: ${{ matrix.ram_size }}
+          STRESS_HEAP_SIZE: ${{ matrix.heap_size }}
+          STRESS_FONT_SCALE: ${{ matrix.font_scale }}
         with:
           api-level: ${{ matrix.api_level }}
           target: google_apis
@@ -92,33 +99,7 @@ jobs:
           disable-animations: true
           disable-spellchecker: true
           enable-hw-keyboard: true
-          script: |
-            mkdir -p app/build/reports/emulator-stress
-            {
-              echo "Lane: ${{ matrix.lane }}"
-              echo "Configured API: ${{ matrix.api_level }}"
-              echo "Configured CPU cores: ${{ matrix.cores }}"
-              echo "Configured RAM: ${{ matrix.ram_size }}"
-              echo "Configured AVD heap: ${{ matrix.heap_size }}"
-              echo "Font scale: ${{ matrix.font_scale }}"
-              adb shell getprop ro.build.version.release
-              adb shell getprop ro.build.version.sdk
-              adb shell cat /proc/meminfo | head -n 12
-              adb shell cat /sys/devices/system/cpu/online || true
-              adb shell df -h /data || true
-            } > "app/build/reports/emulator-stress/${{ matrix.lane }}-device.txt"
-
-            adb shell settings put system font_scale "${{ matrix.font_scale }}"
-
-            set +e
-            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ademar.textlauncher.guardian.GuardianInstallRoleEntryPointTest,ademar.textlauncher.guardian.GuardianServiceRoleBoundaryTest,ademar.textlauncher.guardian.GuardianNetworkFilterLifecycleTest,ademar.textlauncher.guardian.LearningSitesBrowserBoundaryTest,ademar.textlauncher.guardian.GuardianTalkBackEmulatorTest
-            test_exit=$?
-
-            adb shell dumpsys meminfo com.localguardian.littleguardian > "app/build/reports/emulator-stress/${{ matrix.lane }}-app-meminfo.txt" || true
-            adb logcat -d -t 3000 > "app/build/reports/emulator-stress/${{ matrix.lane }}-logcat.txt" || true
-            adb shell settings put system font_scale 1.0 || true
-
-            exit "$test_exit"
+          script: bash scripts/run-emulator-stress-tests.sh
 
       - name: Upload instrumentation and emulator diagnostics
         if: always()
