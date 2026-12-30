@@ -67,9 +67,11 @@ fi
   echo "=== Play Store package ==="
   adb shell dumpsys package com.android.vending 2>&1 | grep -E 'versionName=|versionCode=|enabled=' | head -n 12 || true
   echo
-  echo "=== Package verifier setting hints (not proof of WebView Safe Browsing consent) ==="
-  echo "global package_verifier_user_consent: $(adb shell settings get global package_verifier_user_consent | tr -d '\r' || true)"
+  echo "=== Safe Browsing / package verifier setting hints ==="
+  echo "secure package_verifier_user_consent: $(adb shell settings get secure package_verifier_user_consent | tr -d '\r' || true)"
+  echo "global upload_apk_enable: $(adb shell settings get global upload_apk_enable | tr -d '\r' || true)"
   echo "global package_verifier_enable: $(adb shell settings get global package_verifier_enable | tr -d '\r' || true)"
+  echo "NOTE: setting values are diagnostic only; they do not prove the active provider's consent interpretation."
 } > "$REPORT_DIR/${STRESS_LANE}-device.txt" 2>&1
 
 adb shell settings put system font_scale "$STRESS_FONT_SCALE"
