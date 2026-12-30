@@ -223,7 +223,9 @@ public final class LearningSitesBrowserBoundaryTest {
                     + "; versionName=" + info.versionName
                     + "; versionCode=" + info.versionCode;
         } catch (PackageManager.NameNotFoundException exception) {
-            return "installed=false";
+            return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? "not-found-or-hidden-by-package-visibility"
+                    : "not-installed";
         }
     }
 
