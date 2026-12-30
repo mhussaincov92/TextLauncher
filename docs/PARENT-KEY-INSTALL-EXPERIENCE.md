@@ -96,13 +96,13 @@ Do not make a static QR, repeated PIN, ordinary text file or cloud account the r
 
 ## Parent-phone authentication compatibility
 
-Android's key-authentication APIs have different capabilities by OS version. On Android 11 (API 30) and later, Keystore can require authentication for every cryptographic use and can accept either strong biometrics or the device credential. On Android 9–10 (API 28–29), AndroidX Biometric does not support combining strong biometrics and device credential for a crypto-backed prompt; device-credential-only crypto prompts are also unavailable before API 30. Older supported versions therefore need an enrolled compatible strong biometric for this signing design.
+A per-signature Android Keystore key used through a BiometricPrompt CryptoObject requires a strong biometric for every signature on all supported Android versions. Android's device credential can be used with other authentication models, but a time-windowed key remains authorised for a period after the credential check; that does not meet Little Guardian's strict fresh-authentication requirement for each signature.
 
-Do not silently weaken the key to "authenticated at any time in the last few minutes" or remove authentication because a phone lacks a supported biometric. At setup, check the actual available authenticators and explain whether this phone can be used as a Parent Key. A parent phone that cannot meet the required per-signature authentication policy must use the separately designed one-use emergency recovery kit, or not be enrolled as a signing phone.
+Do not silently weaken the key to "authenticated at any time in the last few minutes" or remove authentication because a phone lacks a supported strong biometric. At setup, check whether a strong biometric is actually enrolled and explain whether this phone can be used as a Parent Key signing phone. A device-credential-only phone must not be enrolled as a signing phone in this design; its owner can still use the separately designed one-use offline recovery kit on the child device.
 
-Hardware backing is also a capability to inspect, not an assumption. Report whether Android says the authentication/key operation is secure-hardware enforced or StrongBox-backed where those APIs are available. A software-backed key may be clearly identified as a lower-assurance configuration; whether it is accepted for emergency restoration must be a deliberate policy decision, not an invisible downgrade.
+Hardware backing is also a capability to inspect, not an assumption. Report whether Android says the key is StrongBox-backed, trusted-environment-backed, software-backed or unknown where those APIs are available. Never imply that a software-backed key has hardware protection. Whether software-backed signing is acceptable must be a deliberate policy decision, not an invisible downgrade.
 
-The first Android implementation should target API 30+ for device-credential fallback and retain a strong-biometric path for compatible older Android phones. Physical tests must include at least one device with biometric authentication, one device using device credential, and a device where no acceptable authenticator is enrolled.
+Physical tests must include a phone with an enrolled strong biometric, a device-credential-only phone, and a phone with no acceptable authenticator. The last two must be refused as Parent Key signing phones without generating a key.
 
 ## Platform scope
 

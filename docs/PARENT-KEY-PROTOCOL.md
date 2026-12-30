@@ -75,10 +75,10 @@ The lost-parent-phone route is not yet implemented. It must be a physically sepa
 - The Android Keystore alias is fixed for this installation; an existing or invalidated key is never silently replaced.
 - The private key is non-exportable. Only the public key/certificate may be exported later for supervised pairing.
 - Every signature requires a fresh authentication event; there is no timed authentication grace period.
-- Android 11+ permits strong biometrics or the device credential for the per-use cryptographic prompt. Android 8–10 use strong biometrics only for a crypto-bound prompt; the code refuses unsupported combinations rather than downgrading.
+- A per-signature Android Keystore operation passed through a BiometricPrompt CryptoObject requires strong biometric authentication on all supported Android versions. Device-credential authentication uses a different time-windowed key authorisation model and is not used for this strict per-signature design.
 - A biometric enrolment change invalidates the key. The parent must use the separately designed recovery/re-pairing process; automatic key replacement is forbidden.
 - Report StrongBox, TEE, software-backed or unknown security level truthfully. Do not assume every device has StrongBox or even a hardware-backed Android Keystore.
-- If no supported authenticator is available, key creation/signing fails closed and no response QR is produced.
+- If no supported strong biometric is enrolled, key creation/signing fails closed and no response QR is produced. The independent offline recovery kit is the fallback; the app does not silently switch to a weaker key policy.
 
 The authenticated signing bridge uses AndroidX BiometricPrompt with a prepared `Signature` CryptoObject. The caller must first display and announce the exact child identity and requested action, then invoke the prompt. A successful prompt produces only a response QR; it does not itself reset the PIN or change Android policy.
 

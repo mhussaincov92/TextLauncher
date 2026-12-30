@@ -76,16 +76,13 @@ public final class ParentKeyIdentityTest {
 
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
             assertEquals(0, spec.getUserAuthenticationValidityDurationSeconds());
-            assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL,
+            assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG,
                     spec.getUserAuthenticationType());
-            assertEquals(BiometricManager.Authenticators.BIOMETRIC_STRONG
-                            | BiometricManager.Authenticators.DEVICE_CREDENTIAL,
-                    ParentKeyIdentity.allowedAuthenticators());
         } else {
             assertEquals(-1, spec.getUserAuthenticationValidityDurationSeconds());
-            assertEquals(BiometricManager.Authenticators.BIOMETRIC_STRONG,
-                    ParentKeyIdentity.allowedAuthenticators());
         }
+        assertEquals(BiometricManager.Authenticators.BIOMETRIC_STRONG,
+                ParentKeyIdentity.allowedAuthenticators());
     }
 
     @Test

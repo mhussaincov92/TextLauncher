@@ -51,13 +51,9 @@ public final class ParentKeyIdentity {
 
     private ParentKeyIdentity() { }
 
-    /** API 26-29 support strong biometrics only for auth-per-use CryptoObjects. */
+    /** Auth-per-use Keystore signatures require strong biometric authentication. */
     public static int allowedAuthenticators() {
-        int allowed = BiometricManager.Authenticators.BIOMETRIC_STRONG;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            allowed |= BiometricManager.Authenticators.DEVICE_CREDENTIAL;
-        }
-        return allowed;
+        return BiometricManager.Authenticators.BIOMETRIC_STRONG;
     }
 
     public static int authenticatorAvailability(Context context) {
@@ -76,11 +72,12 @@ public final class ParentKeyIdentity {
                 .setInvalidatedByBiometricEnrollment(true);
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            builder.setUserAuthenticationParameters(0,
-                    KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL);
+            // Timeout zero means authenticate for every operation. With a CryptoObject,
+            // Android Keystore requires a strong biometric for this strict per-use design.
+            builder.setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG);
         } else {
             // -1 means the user must authenticate for every cryptographic operation.
-            // Android 9-10 cannot combine a device credential with a crypto-bound prompt.
+            // Auth-per-use CryptoObjects on these API levels also require strong biometrics.
             builder.setUserAuthenticationValidityDurationSeconds(-1);
         }
         return builder.build();
@@ -178,7 +175,7 @@ public final class ParentKeyIdentity {
     }
 
     /**
-     * Shows a per-use biometric/device-credential prompt over a prepared signature.
+     * Shows a per-use strong-biometric prompt over a prepared signature.
      * Callers must display the exact child identity and requested action before invoking it.
      * The returned QR is not wired to any recovery action.
      */
@@ -248,9 +245,7 @@ public final class ParentKeyIdentity {
                 .setDescription("Authenticate to sign this one-use request. The child device checks its 200-second expiry.")
                 .setConfirmationRequired(true)
                 .setAllowedAuthenticators(authenticators);
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            promptBuilder.setNegativeButtonText("Cancel");
-        }
+        promptBuilder.setNegativeButtonText("Cancel");
         prompt.authenticate(promptBuilder.build(), new BiometricPrompt.CryptoObject(operation));
     }
 
@@ -268,7 +263,7 @@ public final class ParentKeyIdentity {
                     "Parent Key does not require fresh authentication for every signature.");
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            int expected = KeyProperties.AUTH_BIOMETRIC_STRONG | KeyProperties.AUTH_DEVICE_CREDENTIAL;
+            int expected = KeyProperties.AUTH_BIOMETRIC_STRONG;
             if (info.getUserAuthenticationType() != expected) {
                 throw new GeneralSecurityException(
                         "Parent Key authentication policy does not match the supported strong authenticators.");
