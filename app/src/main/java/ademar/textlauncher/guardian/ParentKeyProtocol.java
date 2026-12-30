@@ -101,6 +101,14 @@ public final class ParentKeyProtocol {
             this.challenge = challenge;
             this.signature = signature;
         }
+
+        /** Signature to wrap in AndroidX BiometricPrompt.CryptoObject. */
+        public Signature getSignatureForCryptoObject() throws GeneralSecurityException {
+            if (completed) {
+                throw new GeneralSecurityException("This approval operation has already been completed.");
+            }
+            return signature;
+        }
     }
 
     public static final class Authorization {
@@ -169,15 +177,17 @@ public final class ParentKeyProtocol {
      * Finish the one-use response QR only after BiometricPrompt returns the authenticated
      * Signature. The signed message is supplied after authentication, not before it.
      */
-    public static synchronized String completeApprovalQr(PreparedApproval prepared)
+    public static synchronized String completeApprovalQr(
+            PreparedApproval prepared, Signature authenticatedSigner)
             throws GeneralSecurityException {
-        if (prepared == null || prepared.completed) {
-            throw new GeneralSecurityException("A fresh authenticated approval operation is required");
+        if (prepared == null || prepared.completed || authenticatedSigner == null
+                || authenticatedSigner != prepared.signature) {
+            throw new GeneralSecurityException("A fresh, matching authenticated approval operation is required");
         }
         prepared.completed = true;
-        prepared.signature.update(DOMAIN);
-        prepared.signature.update(prepared.challenge.payload());
-        byte[] signature = prepared.signature.sign();
+        authenticatedSigner.update(DOMAIN);
+        authenticatedSigner.update(prepared.challenge.payload());
+        byte[] signature = authenticatedSigner.sign();
         Challenge challenge = prepared.challenge;
         if (signature.length < 8 || signature.length > 80) {
             throw new GeneralSecurityException("Unexpected ECDSA signature length");
@@ -193,8 +203,8 @@ public final class ParentKeyProtocol {
     /** JVM-test convenience path; production Parent Key uses the authenticated operation above. */
     public static String createApprovalQr(Challenge challenge, PrivateKey parentKey)
             throws GeneralSecurityException {
-        return completeApprovalQr(
-                createApprovalSignatureOperation(challenge, parentKey));
+        PreparedApproval prepared = createApprovalSignatureOperation(challenge, parentKey);
+        return completeApprovalQr(prepared, prepared.getSignatureForCryptoObject());
     }
 
     /**

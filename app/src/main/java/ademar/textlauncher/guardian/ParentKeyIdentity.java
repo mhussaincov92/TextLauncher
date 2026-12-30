@@ -220,7 +220,7 @@ public final class ParentKeyIdentity {
                                 return;
                             }
                             callback.onApprovalReady(
-                                    ParentKeyProtocol.completeApprovalQr(operation));
+                                    ParentKeyProtocol.completeApprovalQr(operation, authenticated));
                         } catch (GeneralSecurityException failure) {
                             callback.onAuthenticationError(
                                     BiometricPrompt.ERROR_UNABLE_TO_PROCESS,
@@ -246,7 +246,8 @@ public final class ParentKeyIdentity {
                 .setConfirmationRequired(true)
                 .setAllowedAuthenticators(authenticators);
         promptBuilder.setNegativeButtonText("Cancel");
-        prompt.authenticate(promptBuilder.build(), new BiometricPrompt.CryptoObject(operation));
+        prompt.authenticate(promptBuilder.build(),
+                new BiometricPrompt.CryptoObject(operation.getSignatureForCryptoObject()));
     }
 
     private static String actionLabel(ParentKeyProtocol.Action action) {
