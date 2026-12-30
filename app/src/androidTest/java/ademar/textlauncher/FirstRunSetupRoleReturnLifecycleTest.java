@@ -7,14 +7,14 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.provider.Settings;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import androidx.test.uiautomator.By;
 import androidx.test.uiautomator.UiDevice;
-import androidx.test.uiautomator.Until;
 
 import ademar.textlauncher.guardian.FirstRunSetupActivity;
 import ademar.textlauncher.guardian.GuardianInstallRole;
@@ -82,6 +82,17 @@ public final class FirstRunSetupRoleReturnLifecycleTest {
         }
     }
 
+    private boolean waitForForegroundPackage(UiDevice device, String packageName) {
+        long deadline = SystemClock.uptimeMillis() + SETTINGS_TIMEOUT_MS;
+        while (SystemClock.uptimeMillis() < deadline) {
+            if (packageName.equals(device.getCurrentPackageName())) {
+                return true;
+            }
+            SystemClock.sleep(100L);
+        }
+        return packageName.equals(device.getCurrentPackageName());
+    }
+
     private void prepareActiveChildWizard() {
         assertTrue("The fixture must explicitly select the Child role",
                 preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
@@ -128,9 +139,9 @@ public final class FirstRunSetupRoleReturnLifecycleTest {
 
             UiDevice device = UiDevice.getInstance(
                     InstrumentationRegistry.getInstrumentation());
-            assertTrue("Android Settings did not become the foreground screen",
-                    device.wait(Until.hasObject(By.pkg(settingsPackage)),
-                            SETTINGS_TIMEOUT_MS));
+            assertTrue("Android Settings did not become the foreground screen. "
+                            + "Current package: " + device.getCurrentPackageName(),
+                    waitForForegroundPackage(device, settingsPackage));
             assertEquals("The wizard must remain alive while Settings is open",
                     1L, wizardDestroyed.getCount());
 
@@ -142,10 +153,20 @@ public final class FirstRunSetupRoleReturnLifecycleTest {
                         preferences.selectInstallRole(nextRole));
             }
 
-            assertTrue("Android Back must return from Settings", device.pressBack());
-            assertTrue("The stale Child wizard must be destroyed after the role redirect",
+            // Inject Android's Back key through Instrumentation. UiDevice.pressBack()
+            // can report false on the headless emulator even when its input path
+            // is unavailable; the actual pass condition is the lifecycle and
+            // destination transition below, not the input helper's boolean.
+            InstrumentationRegistry.getInstrumentation()
+                    .sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+
+            assertTrue("The stale Child wizard must be destroyed after the role redirect. "
+                            + "Current package: " + device.getCurrentPackageName(),
                     wizardDestroyed.await(DESTROY_TIMEOUT_SECONDS, TimeUnit.SECONDS));
 
+            assertTrue("The selected role destination did not return to the foreground. "
+                            + "Current package: " + device.getCurrentPackageName(),
+                    waitForForegroundPackage(device, context.getPackageName()));
             onView(withText(expectedDestinationTitle)).check(matches(isDisplayed()));
             assertEquals("The selected installation role must remain authoritative",
                     nextRole, preferences.getInstallRole(false));
