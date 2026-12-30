@@ -10,10 +10,12 @@ on:
 permissions:
   contents: read
 
-# Keep emulator boots for this branch from competing with one another.
+# Serialize emulator boots per branch, but preserve a useful backlog of commits.
 concurrency:
   group: little-guardian-${{ github.ref }}
   cancel-in-progress: false
+  # Keep up to 100 pending runs instead of replacing the previous pending run.
+  queue: max
 
 jobs:
   build:
