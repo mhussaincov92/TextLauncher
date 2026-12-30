@@ -197,9 +197,18 @@ public final class FirstRunSetupRegressionTest {
     }
 
     private void resumeWizardExpectingRoleRedirect(
-            ActivityScenario<FirstRunSetupActivity> scenario) {
+            ActivityScenario<FirstRunSetupActivity> scenario, int destinationTitle) {
+        // Starting Parent Key / the role chooser happens asynchronously from
+        // onResume. Wait until that destination is actually visible before
+        // asking ActivityScenario to observe the old wizard's final state.
+        scenario.moveToState(Lifecycle.State.RESUMED);
+        onView(withText(destinationTitle)).check(matches(isDisplayed()));
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
         boolean wizardFinishedByRoleRedirect = false;
         try {
+            // The second lifecycle request is intentional: the first request
+            // may return while startActivity/finish are still being processed.
             scenario.moveToState(Lifecycle.State.RESUMED);
         } catch (AssertionError lifecycleFailure) {
             String message = lifecycleFailure.getMessage();
@@ -207,9 +216,6 @@ public final class FirstRunSetupRegressionTest {
                     || !message.contains("last lifecycle transition = \"DESTROYED\"")) {
                 throw lifecycleFailure;
             }
-            // A correct Parent / Unselected redirect starts its destination and
-            // finishes the stale wizard. ActivityScenario reports that expected
-            // DESTROYED state as a failed request to keep the old Activity RESUMED.
             wizardFinishedByRoleRedirect = true;
         }
         assertTrue("The stale Child wizard must finish when the installation role changes",
@@ -254,7 +260,7 @@ public final class FirstRunSetupRegressionTest {
                     .edit().clear().commit();
             preferences = new GuardianPreferences(context);
             assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
-            resumeWizardExpectingRoleRedirect(scenario);
+            resumeWizardExpectingRoleRedirect(scenario, R.string.parent_key_status);
             onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
             assertFalse(preferences.isSetupPrepared());
         }
@@ -271,7 +277,7 @@ public final class FirstRunSetupRegressionTest {
             context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                     .edit().clear().commit();
             preferences = new GuardianPreferences(context);
-            resumeWizardExpectingRoleRedirect(scenario);
+            resumeWizardExpectingRoleRedirect(scenario, R.string.install_role_title);
             onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
             assertEquals(GuardianInstallRole.Role.UNSELECTED, preferences.getInstallRole(false));
         }
