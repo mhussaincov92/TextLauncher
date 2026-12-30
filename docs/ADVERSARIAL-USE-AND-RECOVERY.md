@@ -90,7 +90,7 @@ These checks protect the one-APK / two-role boundary independently of the Child-
 - [ ] Recreate the unselected role chooser; both choices remain accessible and the role stays unselected.
 - [ ] Recreate Child mode; the installation remains Child and the Child Home component remains enabled.
 - [ ] Launch Parent from the normal app icon repeatedly; Parent Key remains the destination and Child Home remains disabled.
-- [ ] Repeat role-choice keyboard, TalkBack/SandFly and 1.3× text-scale checks. The off-screen Parent choice must remain reachable through normal scrolling; do not weaken visibility, focus or clickability assertions.
+- [ ] Repeat role-choice keyboard, TalkBack/SandFly and 1.3× text-scale checks. The off-screen Parent choice must remain reachable through Tab focus movement and normal scrolling; Enter must activate it without requiring touch. Do not weaken visibility, focus or clickability assertions.
 
 ## Release gate
 

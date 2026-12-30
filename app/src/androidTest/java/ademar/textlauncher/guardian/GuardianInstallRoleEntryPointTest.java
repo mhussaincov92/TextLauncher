@@ -4,6 +4,7 @@ import android.content.ComponentName;
 import android.content.Intent;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.view.KeyEvent;
 
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -20,9 +21,12 @@ import org.junit.runner.RunWith;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.accessibility.AccessibilityChecks.enable;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.pressKey;
 import static androidx.test.espresso.matcher.ViewMatchers.isClickable;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
+import static androidx.test.espresso.matcher.ViewMatchers.isFocused;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
@@ -95,6 +99,35 @@ public final class GuardianInstallRoleEntryPointTest {
                     .check(matches(isClickable()))
                     .check(matches(isFocusable()));
         }
+    }
+
+    @Test
+    public void keyboardTabAndEnterCanChooseOffscreenParentRole() {
+        enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<GuardianInstallRoleActivity> scenario =
+                     ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
+            // The heading is deliberately focusable so keyboard and switch users
+            // have a predictable starting point before the first role control.
+            onView(withText(R.string.install_role_title))
+                    .perform(click(), pressKey(KeyEvent.KEYCODE_TAB));
+            onView(withText(R.string.install_role_child_button)).check(matches(isFocused()));
+
+            // The Parent choice is below the fold. Tab must move focus into view;
+            // Enter must activate the same action as a touch selection.
+            onView(withText(R.string.install_role_child_button))
+                    .perform(pressKey(KeyEvent.KEYCODE_TAB));
+            onView(withText(R.string.install_role_parent_button))
+                    .check(matches(isDisplayed()))
+                    .check(matches(isFocusable()))
+                    .check(matches(isFocused()))
+                    .perform(pressKey(KeyEvent.KEYCODE_ENTER));
+        }
+
+        assertEquals(GuardianInstallRole.Role.PARENT,
+                new GuardianPreferences(context).getInstallRole(false));
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                packageManager.getComponentEnabledSetting(childHomeComponent));
+        onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
     }
 
     @Test

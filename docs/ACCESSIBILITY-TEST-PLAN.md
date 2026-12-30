@@ -123,6 +123,11 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Emulator tests verify these component boundaries; manual TalkBack/SandFly navigation and physical Android 9 / Android 16 behaviour remain required release checks.
 
 
+## First-install role chooser keyboard access
+
+- The role chooser has a focusable heading and two native labelled buttons. Keyboard-only instrumentation sends Tab from the heading to Child, then Tab to the off-screen Parent choice, and Enter to select Parent. The test verifies Parent Key is shown and the Child Home entry is disabled.
+- Keep the Parent option reachable through ordinary focus movement and scrolling at default and enlarged text sizes; do not rely on touch-only scrolling.
+
 ## First-run wizard role isolation
 
 - First Run Setup is a Child-only screen. It resolves the installation role before creating the Usage Access reader or reading and writing setup preparation state.
