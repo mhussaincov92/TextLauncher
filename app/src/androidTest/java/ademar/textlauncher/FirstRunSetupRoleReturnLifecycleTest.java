@@ -7,8 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
-import android.view.KeyEvent;
 import android.provider.Settings;
 
 import androidx.test.core.app.ActivityScenario;
@@ -21,6 +21,7 @@ import ademar.textlauncher.guardian.GuardianInstallRole;
 import ademar.textlauncher.guardian.GuardianInstallRoleNavigation;
 import ademar.textlauncher.guardian.GuardianPreferences;
 
+import java.io.InputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -93,6 +94,18 @@ public final class FirstRunSetupRoleReturnLifecycleTest {
         return packageName.equals(device.getCurrentPackageName());
     }
 
+    private void sendSystemBackThroughShell() throws Exception {
+        ParcelFileDescriptor commandOutput = InstrumentationRegistry.getInstrumentation()
+                .getUiAutomation().executeShellCommand("input keyevent 4");
+        try (InputStream output =
+                     new ParcelFileDescriptor.AutoCloseInputStream(commandOutput)) {
+            byte[] buffer = new byte[128];
+            while (output.read(buffer) != -1) {
+                // Drain output so the shell command has fully completed.
+            }
+        }
+    }
+
     private void prepareActiveChildWizard() {
         assertTrue("The fixture must explicitly select the Child role",
                 preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
@@ -153,12 +166,10 @@ public final class FirstRunSetupRoleReturnLifecycleTest {
                         preferences.selectInstallRole(nextRole));
             }
 
-            // Inject Android's Back key through Instrumentation. UiDevice.pressBack()
-            // can report false on the headless emulator even when its input path
-            // is unavailable; the actual pass condition is the lifecycle and
-            // destination transition below, not the input helper's boolean.
-            InstrumentationRegistry.getInstrumentation()
-                    .sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            // Instrumentation input injection is restricted to this test app and
+            // cannot send a key to the separate Settings app. Use the test
+            // automation shell's input command for a genuine system Back key.
+            sendSystemBackThroughShell();
 
             assertTrue("The stale Child wizard must be destroyed after the role redirect. "
                             + "Current package: " + device.getCurrentPackageName(),
