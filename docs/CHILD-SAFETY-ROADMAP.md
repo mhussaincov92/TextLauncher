@@ -149,3 +149,7 @@ Run #102 on commit 49712b2 passed the build, JVM tests and all 27 FirstRunSetupR
 ### Parent PIN damaged-preference hardening
 
 PIN verification now validates the stored salt and hash lengths, treats malformed base64 and wrong-typed preference values as invalid credentials, repairs a wrong-typed lockout marker into a short fail-closed lockout, and treats a damaged failed-attempt counter as the threshold attempt rather than bypassing rate limiting. Instrumentation tests cover malformed, truncated and wrong-typed values; automatic CI must validate the change.
+
+### Wizard role-return lifecycle test correction
+
+The role-return instrumentation initially expected the old wizard to remain RESUMED after changing the role. The correct guard launches Parent Key / the role chooser and finishes the stale wizard, so ActivityScenario correctly observed DESTROYED. The regression now asserts that expected destruction and verifies the destination screen; no production role-routing behaviour was changed.

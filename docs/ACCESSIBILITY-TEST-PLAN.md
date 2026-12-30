@@ -126,7 +126,7 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 ## First-run wizard role isolation
 
 - First Run Setup is a Child-only screen. It resolves the installation role before creating the Usage Access reader or reading and writing setup preparation state.
-- Returning from Android Accessibility or Usage Access Settings rechecks the role before the wizard refreshes or renders another step.
+- Returning from Android Accessibility or Usage Access Settings rechecks the role before the wizard refreshes or renders another step. When Parent / Unselected is detected, the stale wizard deliberately finishes after launching the correct destination; the lifecycle test asserts that expected destruction and verifies the destination screen rather than requiring the old Activity to remain resumed.
 - Direct Parent entry routes to Parent Key; direct unselected entry routes to the role chooser. Both routes avoid creating Child setup state.
 - Normal Child setup remains scrollable, preserves its step and drafts through recreation, and remains covered by keyboard, TalkBack/SandFly and enlarged-text checks.
 - Fresh-install UI coverage must select Child through the role chooser before checking the Child setup wizard. Parent/unselected role tests must restore the Child Home component override after each test: Android Test Orchestrator clears app data, but PackageManager component enabled-state overrides persist between invocations.

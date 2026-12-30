@@ -196,6 +196,26 @@ public final class FirstRunSetupRegressionTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    private void resumeWizardExpectingRoleRedirect(
+            ActivityScenario<FirstRunSetupActivity> scenario) {
+        boolean wizardFinishedByRoleRedirect = false;
+        try {
+            scenario.moveToState(Lifecycle.State.RESUMED);
+        } catch (AssertionError lifecycleFailure) {
+            String message = lifecycleFailure.getMessage();
+            if (message == null
+                    || !message.contains("last lifecycle transition = \"DESTROYED\"")) {
+                throw lifecycleFailure;
+            }
+            // A correct Parent / Unselected redirect starts its destination and
+            // finishes the stale wizard. ActivityScenario reports that expected
+            // DESTROYED state as a failed request to keep the old Activity RESUMED.
+            wizardFinishedByRoleRedirect = true;
+        }
+        assertTrue("The stale Child wizard must finish when the installation role changes",
+                wizardFinishedByRoleRedirect);
+    }
+
     @Test
     public void directWizardLaunchInParentRoleRoutesToParentKeyBeforeSetupStateChanges() {
         assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
@@ -234,7 +254,7 @@ public final class FirstRunSetupRegressionTest {
                     .edit().clear().commit();
             preferences = new GuardianPreferences(context);
             assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
-            scenario.moveToState(Lifecycle.State.RESUMED);
+            resumeWizardExpectingRoleRedirect(scenario);
             onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
             assertFalse(preferences.isSetupPrepared());
         }
@@ -251,7 +271,7 @@ public final class FirstRunSetupRegressionTest {
             context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                     .edit().clear().commit();
             preferences = new GuardianPreferences(context);
-            scenario.moveToState(Lifecycle.State.RESUMED);
+            resumeWizardExpectingRoleRedirect(scenario);
             onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
             assertEquals(GuardianInstallRole.Role.UNSELECTED, preferences.getInstallRole(false));
         }
