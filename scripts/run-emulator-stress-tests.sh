@@ -75,8 +75,10 @@ fi
 adb shell settings put system font_scale "$STRESS_FONT_SCALE"
 
 test_exit=0
-if ! ./gradlew --no-daemon connectedDebugAndroidTest \
+if ./gradlew --no-daemon connectedDebugAndroidTest \
   -Pandroid.testInstrumentationRunnerArguments.class=ademar.textlauncher.guardian.GuardianInstallRoleEntryPointTest,ademar.textlauncher.guardian.GuardianServiceRoleBoundaryTest,ademar.textlauncher.guardian.GuardianNetworkFilterLifecycleTest,ademar.textlauncher.guardian.LearningSitesBrowserBoundaryTest,ademar.textlauncher.guardian.GuardianTalkBackEmulatorTest; then
+  test_exit=0
+else
   test_exit=$?
 fi
 
