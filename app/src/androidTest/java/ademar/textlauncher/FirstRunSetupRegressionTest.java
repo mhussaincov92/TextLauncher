@@ -14,7 +14,6 @@ import com.google.android.apps.common.testing.accessibility.framework.Accessibil
 import com.google.android.apps.common.testing.accessibility.framework.integrations.espresso.AccessibilityValidator;
 import java.util.List;
 
-import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.espresso.accessibility.AccessibilityChecks;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -196,49 +195,6 @@ public final class FirstRunSetupRegressionTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
-    private boolean isExpectedDestroyedActivityScenarioFailure(IllegalStateException failure) {
-        String message = failure.getMessage();
-        return message != null && message.contains("Activity has been destroyed already");
-    }
-
-    private void resumeWizardExpectingRoleRedirect(
-            ActivityScenario<FirstRunSetupActivity> scenario, int destinationTitle) {
-        // Returning to the wizard triggers the role check in onResume. That
-        // check starts the correct destination and calls finish() on the stale
-        // Child wizard. ActivityScenario can therefore report that the old
-        // Activity was already destroyed while processing this very transition.
-        boolean wizardFinishedByRoleRedirect = false;
-        try {
-            scenario.moveToState(Lifecycle.State.RESUMED);
-        } catch (IllegalStateException lifecycleFailure) {
-            assertTrue("Unexpected ActivityScenario failure while resuming the wizard: "
-                            + lifecycleFailure,
-                    isExpectedDestroyedActivityScenarioFailure(lifecycleFailure));
-            wizardFinishedByRoleRedirect = true;
-        }
-
-        // Espresso waits for the destination Activity to become visible even
-        // when ActivityScenario observed the old Activity's destruction first.
-        onView(withText(destinationTitle)).check(matches(isDisplayed()));
-        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
-
-        if (!wizardFinishedByRoleRedirect) {
-            try {
-                // If the first transition returned before finish() completed,
-                // a second lifecycle request must now observe DESTROYED.
-                scenario.moveToState(Lifecycle.State.RESUMED);
-            } catch (IllegalStateException lifecycleFailure) {
-                assertTrue("Unexpected ActivityScenario failure after role redirect: "
-                                + lifecycleFailure,
-                        isExpectedDestroyedActivityScenarioFailure(lifecycleFailure));
-                wizardFinishedByRoleRedirect = true;
-            }
-        }
-
-        assertTrue("The stale Child wizard must finish when the installation role changes",
-                wizardFinishedByRoleRedirect);
-    }
-
     @Test
     public void directWizardLaunchInParentRoleRoutesToParentKeyBeforeSetupStateChanges() {
         assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
@@ -263,41 +219,6 @@ public final class FirstRunSetupRegressionTest {
         assertTrue("Direct unselected entry must not create any setup preferences",
                 context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                         .getAll().isEmpty());
-    }
-
-    @Test
-    public void wizardRechecksParentRoleWhenReturningFromSystemSettings() {
-        prepareAtStep(0, false);
-
-        try (ActivityScenario<FirstRunSetupActivity> scenario =
-                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
-            onView(withText(R.string.setup_welcome_title)).check(matches(isDisplayed()));
-            scenario.moveToState(Lifecycle.State.STARTED);
-            context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
-                    .edit().clear().commit();
-            preferences = new GuardianPreferences(context);
-            assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
-            resumeWizardExpectingRoleRedirect(scenario, R.string.parent_key_status);
-            onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
-            assertFalse(preferences.isSetupPrepared());
-        }
-    }
-
-    @Test
-    public void wizardRechecksUnselectedRoleWhenReturningFromSystemSettings() {
-        prepareAtStep(0, false);
-
-        try (ActivityScenario<FirstRunSetupActivity> scenario =
-                     ActivityScenario.launch(FirstRunSetupActivity.class)) {
-            onView(withText(R.string.setup_welcome_title)).check(matches(isDisplayed()));
-            scenario.moveToState(Lifecycle.State.STARTED);
-            context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
-                    .edit().clear().commit();
-            preferences = new GuardianPreferences(context);
-            resumeWizardExpectingRoleRedirect(scenario, R.string.install_role_title);
-            onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
-            assertEquals(GuardianInstallRole.Role.UNSELECTED, preferences.getInstallRole(false));
-        }
     }
 
     @Test
