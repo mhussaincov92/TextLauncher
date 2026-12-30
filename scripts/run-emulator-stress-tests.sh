@@ -50,7 +50,7 @@ fi
   echo "Security patch: $(adb shell getprop ro.build.version.security_patch | tr -d '\r')"
   echo
   echo "=== Memory ==="
-  adb shell cat /proc/meminfo | head -n 16
+  adb shell cat /proc/meminfo | sed -n '1,16p'
   echo
   echo "=== Online CPUs ==="
   adb shell cat /sys/devices/system/cpu/online || true
@@ -62,7 +62,7 @@ fi
   adb shell dumpsys webviewupdate || true
   echo
   echo "=== GMS package ==="
-  adb shell dumpsys package com.google.android.gms 2>&1 | grep -E 'versionName=|versionCode=|enabled=' | head -n 12 || true
+  adb shell dumpsys package com.google.android.gms 2>&1 | grep -E 'versionName=|versionCode=|enabled=' | sed -n '1,12p' || true
   echo
   echo "=== Play Store package ==="
   adb shell dumpsys package com.android.vending 2>&1 | grep -E 'versionName=|versionCode=|enabled=' | head -n 12 || true
