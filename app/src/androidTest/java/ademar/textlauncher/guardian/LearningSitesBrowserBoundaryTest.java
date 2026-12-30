@@ -250,8 +250,10 @@ public final class LearningSitesBrowserBoundaryTest {
                 ? "unknown WebView provider"
                 : provider.packageName + " " + provider.versionName
                         + " (versionCode " + provider.versionCode + ")";
-        String verifierConsentHint = Settings.Global.getString(
+        String verifierConsentHint = Settings.Secure.getString(
                 context.getContentResolver(), "package_verifier_user_consent");
+        String apkUploadHint = Settings.Global.getString(
+                context.getContentResolver(), "upload_apk_enable");
         String verifierEnabledHint = Settings.Global.getString(
                 context.getContentResolver(), "package_verifier_enable");
 
@@ -263,8 +265,9 @@ public final class LearningSitesBrowserBoundaryTest {
                 + describeSafeBrowsingManifestMetadata());
         Log.i(tag, "GMS_PACKAGE=" + describePackage("com.google.android.gms")
                 + "; PLAY_STORE_PACKAGE=" + describePackage("com.android.vending"));
-        Log.i(tag, "PACKAGE_VERIFIER_USER_CONSENT_HINT=" + verifierConsentHint
-                + "; PACKAGE_VERIFIER_ENABLED_HINT=" + verifierEnabledHint
+        Log.i(tag, "PACKAGE_VERIFIER_USER_CONSENT_SECURE_HINT=" + verifierConsentHint
+                + "; UPLOAD_APK_ENABLE_GLOBAL_HINT=" + apkUploadHint
+                + "; PACKAGE_VERIFIER_ENABLED_GLOBAL_HINT=" + verifierEnabledHint
                 + "; NOTE=these Settings values are diagnostic hints only, not proof of WebView consent");
 
         CountDownLatch initialized = new CountDownLatch(1);
