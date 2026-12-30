@@ -1,14 +1,19 @@
 package ademar.textlauncher.guardian;
 
+import android.content.ComponentName;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import androidx.biometric.BiometricManager;
+
+import ademar.textlauncher.Activity;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -24,13 +29,29 @@ import static org.junit.Assert.assertTrue;
 public final class ParentKeyIdentityTest {
     private Context context;
     private GuardianPreferences preferences;
+    private ComponentName childHomeComponent;
 
     @Before
     public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         preferences = new GuardianPreferences(context);
+        childHomeComponent = new ComponentName(context, Activity.class);
+        context.getPackageManager().setComponentEnabledSetting(
+                childHomeComponent,
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                PackageManager.DONT_KILL_APP);
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                 .edit().clear().commit();
+    }
+
+    @After
+    public void restoreChildHomeComponent() {
+        if (context != null && childHomeComponent != null) {
+            context.getPackageManager().setComponentEnabledSetting(
+                    childHomeComponent,
+                    PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    PackageManager.DONT_KILL_APP);
+        }
     }
 
     @Test
