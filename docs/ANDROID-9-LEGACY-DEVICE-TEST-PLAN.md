@@ -22,6 +22,23 @@ The standard workflow remains responsible for the full JVM suite and the full An
 
 A passing emulator run is not a substitute for testing the S4 mini. The emulator does not reproduce Samsung hardware, Pixel Experience customisations, the device's installed WebView provider, or the actual screen-reader/TTS combination.
 
+## Current Android 9 investigation findings
+
+The first two automatic API 28 workflow runs both reached instrumentation and reproduced the same WebView assertion failure:
+
+- Run #3, commit `9f00782bbbf1b1a42c6983afa1969b0670c72620`, failed `LearningSitesBrowserBoundaryTest.webViewSettingsDisableLocalFilesMixedContentPopupsAndThirdPartyCookies`.
+- Run #4, commit `3d38e3bd1269de6750aa731a9dd09f5e9f67411c`, reproduced the same failure.
+- Both reports show 37 tests passed, 2 TalkBack-dependent tests skipped because TalkBack was not installed in the emulator image, and 1 test failed.
+- Both runs used the Android 9 API 28 Google APIs emulator with WebView provider `com.android.chrome` version `69.0.3497.100`.
+- The failing assertion was the unconditional expectation that `WebSettings.getSafeBrowsingEnabled()` returned true after requesting `setSafeBrowsingEnabled(true)`. The other browser checks in that test passed.
+- Because the first font-scale instrumentation invocation failed, neither run reached the second 1.3x font-scale invocation. These are not full two-scale passes.
+
+This evidence does **not** yet establish whether the old WebView provider lacks Safe Browsing support, fails to initialise it, or reports the setting differently. Android exposes a separate `WebView.startSafeBrowsing()` callback, which returns whether initialisation succeeded. A new test now records that result and the active provider version, and only requires the enabled setting when the provider reports successful initialisation. The unconditional setting assertion has been moved out of the general WebView restrictions test; file/content access, mixed content, pop-ups, cookies and worker restrictions remain independently asserted.
+
+A provider that cannot initialise Safe Browsing must be recorded as an explicit capability limitation. Little Guardian must not claim this additional anti-phishing/malware protection is active on that device. Before a family-use preview, the product must expose this limitation clearly to the parent and make an explicit decision about whether the learning browser may still be used with its separate HTTPS allowlist protections.
+
+The run #115 Android 12 workflow also recorded two first-run wizard test failures caused by `ActivityScenario` observing a role-redirected Activity after it had already been destroyed. The main development branch subsequently changed the test helper to recognise only that specific expected destruction and still assert that the destination screen appears. That fix is not present in this Android 9 branch snapshot and was not part of the API 28 run #3/#4 evidence.
+
 ## Android-version differences: compatibility is not equal enforcement
 
 The API 28 lane deliberately checks whether the supervised-preview features remain usable on an older platform. It must not be treated as proof that API 28 applies the same privacy, background-execution, permission, or service rules as newer Android versions.
