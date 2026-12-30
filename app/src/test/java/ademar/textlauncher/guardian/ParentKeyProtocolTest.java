@@ -7,6 +7,7 @@ import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.SecureRandom;
+import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.util.HashSet;
 import java.util.Set;
@@ -43,6 +44,33 @@ public final class ParentKeyProtocolTest {
         assertEquals(challenge.getIssuedAtMillis(), decoded.getIssuedAtMillis());
         assertEquals(challenge.getExpiresAtMillis(), decoded.getExpiresAtMillis());
         assertEquals(challenge.getAction(), decoded.getAction());
+    }
+
+    @Test
+    public void challengeProvidesTwoHundredSecondsForScreenReaderReview() throws Exception {
+        assertEquals(200_000L, ParentKeyProtocol.LIFETIME_MILLIS);
+        assertEquals(NOW + 200_000L, challenge.getExpiresAtMillis());
+
+        String approval = ParentKeyProtocol.createApprovalQr(challenge, parent.getPrivate());
+        ParentKeyProtocol.Authorization atExpiry = ParentKeyProtocol.authorize(
+                approval, challenge, parent.getPublic(),
+                challenge.getExpiresAtMillis(), new MemoryReplayGuard());
+        assertEquals(ParentKeyProtocol.Action.RESET_PARENT_PIN, atExpiry.getAction());
+
+        ParentKeyProtocol.ReplayGuard freshGuard = new MemoryReplayGuard();
+        assertThrows(GeneralSecurityException.class, () ->
+                ParentKeyProtocol.authorize(approval, challenge, parent.getPublic(),
+                        challenge.getExpiresAtMillis() + 1L, freshGuard));
+    }
+
+    @Test
+    public void preparedSignatureCanBeCompletedAfterAuthenticationBridge() throws Exception {
+        Signature operation = ParentKeyProtocol.createApprovalSignatureOperation(
+                challenge, parent.getPrivate());
+        String approval = ParentKeyProtocol.completeApprovalQr(challenge, operation);
+        ParentKeyProtocol.Authorization result = ParentKeyProtocol.authorize(
+                approval, challenge, parent.getPublic(), NOW, new MemoryReplayGuard());
+        assertEquals(challenge.getAction(), result.getAction());
     }
 
     @Test
@@ -103,7 +131,6 @@ public final class ParentKeyProtocolTest {
                         challenge.getExpiresAtMillis() + 1L, guard));
         assertEquals(0, guard.consumed.size());
     }
-
 
     @Test
     public void challengeCannotBeUsedBeforeItsMonotonicIssueTime() throws Exception {
@@ -195,7 +222,6 @@ public final class ParentKeyProtocolTest {
         exposed[0] ^= 1;
         assertArrayEquals(deviceId, result.getDeviceId());
     }
-
 
     @Test
     public void nonP256ParentKeyIsRejected() throws Exception {

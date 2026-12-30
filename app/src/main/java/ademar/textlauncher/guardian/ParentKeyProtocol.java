@@ -28,7 +28,9 @@ public final class ParentKeyProtocol {
     public static final int VERSION = 1;
     public static final int DEVICE_ID_LENGTH = 16;
     public static final int NONCE_LENGTH = 32;
-    public static final long LIFETIME_MILLIS = 90_000L;
+    // A longer review window supports slow screen-reader navigation and authentication.
+    // The child device's monotonic clock remains authoritative for expiry.
+    public static final long LIFETIME_MILLIS = 200_000L;
     private static final int PAYLOAD_LENGTH = 79;
     private static final int MAX_QR_LENGTH = 512;
     private static final byte[] CHALLENGE_MAGIC = {'L', 'G', 'P', 'C'};
@@ -136,8 +138,8 @@ public final class ParentKeyProtocol {
         return parsePayload(decodeCanonical(qrText.substring(CHALLENGE_PREFIX.length())));
     }
 
-    /** Sign the complete challenge. Android must supply a non-exportable Keystore key. */
-    public static String createApprovalQr(Challenge challenge, PrivateKey parentKey)
+    /** Prepare a Signature before biometric authentication and pass it as a CryptoObject. */
+    public static Signature createApprovalSignatureOperation(Challenge challenge, PrivateKey parentKey)
             throws GeneralSecurityException {
         if (challenge == null || !isP256(parentKey)) {
             throw new GeneralSecurityException("A P-256 parent private key is required");
@@ -146,7 +148,19 @@ public final class ParentKeyProtocol {
         signer.initSign(parentKey);
         signer.update(DOMAIN);
         signer.update(challenge.payload());
-        byte[] signature = signer.sign();
+        return signer;
+    }
+
+    /**
+     * Finish the one-use response QR using the Signature returned by an authenticated
+     * AndroidX BiometricPrompt CryptoObject. The child still verifies every field.
+     */
+    public static String completeApprovalQr(Challenge challenge, Signature authenticatedSigner)
+            throws GeneralSecurityException {
+        if (challenge == null || authenticatedSigner == null) {
+            throw new GeneralSecurityException("Challenge and authenticated signature required");
+        }
+        byte[] signature = authenticatedSigner.sign();
         if (signature.length < 8 || signature.length > 80) {
             throw new GeneralSecurityException("Unexpected ECDSA signature length");
         }
@@ -156,6 +170,13 @@ public final class ParentKeyProtocol {
         envelope.putShort((short) PAYLOAD_LENGTH).put(challenge.payload());
         envelope.putShort((short) signature.length).put(signature);
         return APPROVAL_PREFIX + b64(envelope.array());
+    }
+
+    /** JVM-test convenience path; production Parent Key uses the authenticated operation above. */
+    public static String createApprovalQr(Challenge challenge, PrivateKey parentKey)
+            throws GeneralSecurityException {
+        return completeApprovalQr(challenge,
+                createApprovalSignatureOperation(challenge, parentKey));
     }
 
     /**
