@@ -107,6 +107,11 @@ Do not add always-on VPN, default routes, DNS interception, VPN lockdown, Safe B
 - [ ] Return from Android VPN-consent and notification-permission callbacks only when Child mode is initialised and the Child role is still selected. A late callback must not start Child-only work after a role redirect or storage change.
 
 
+## Parent PIN corruption checks
+
+- [ ] Replace the stored PIN salt or hash with malformed base64, the wrong preference type, or a truncated value. PIN verification must fail closed without crashing the parent screen.
+- [ ] Replace the lockout timestamp or failed-attempt counter with the wrong preference type. Verification and remaining-lockout display must fail closed without throwing or accidentally removing the retry delay.
+
 ## First-run wizard installation-role checks
 
 - [ ] Explicitly launch First Run Setup while Parent is selected. It must route to Parent Key before creating a Usage Access reader or changing setup-preparation state.

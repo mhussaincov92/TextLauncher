@@ -148,32 +148,83 @@ public final class GuardianPreferences {
         if (!isParentPinConfigured() || pin == null || !pin.matches("[0-9]{6,12}")) {
             return false;
         }
-        long lockoutUntil = preferences.getLong(KEY_PIN_LOCKOUT, 0L);
+        long lockoutUntil = readPinLockoutUntil();
         if (System.currentTimeMillis() < lockoutUntil) {
             return false;
         }
 
-        byte[] salt = Base64.decode(preferences.getString(KEY_PIN_SALT, ""), Base64.NO_WRAP);
-        byte[] expected = Base64.decode(preferences.getString(KEY_PIN_HASH, ""), Base64.NO_WRAP);
+        // Treat damaged persisted credentials as an invalid PIN, never as a
+        // reason to crash the parent screen or accept a partial hash.
+        byte[] salt = readPinBytes(KEY_PIN_SALT, 16);
+        byte[] expected = readPinBytes(KEY_PIN_HASH, 32);
+        if (salt == null || expected == null) {
+            return false;
+        }
+
         byte[] actual = derivePinHash(pin, salt);
         boolean matches = MessageDigest.isEqual(expected, actual);
 
         if (matches) {
             preferences.edit().remove(KEY_PIN_FAILURES).remove(KEY_PIN_LOCKOUT).apply();
         } else {
-            int failures = preferences.getInt(KEY_PIN_FAILURES, 0) + 1;
-            SharedPreferences.Editor editor = preferences.edit().putInt(KEY_PIN_FAILURES, failures);
-            if (failures >= 5) {
-                editor.putLong(KEY_PIN_LOCKOUT, System.currentTimeMillis() + LOCKOUT_MILLIS);
-                editor.putInt(KEY_PIN_FAILURES, 0);
-            }
-            editor.apply();
+            recordPinFailure();
         }
         return matches;
     }
 
+    private byte[] readPinBytes(String key, int expectedLength) {
+        try {
+            String encoded = preferences.getString(key, null);
+            if (encoded == null) {
+                return null;
+            }
+            byte[] decoded = Base64.decode(encoded, Base64.NO_WRAP);
+            return decoded.length == expectedLength ? decoded : null;
+        } catch (ClassCastException | IllegalArgumentException corruptedValue) {
+            return null;
+        }
+    }
+
+    private long readPinLockoutUntil() {
+        try {
+            return preferences.getLong(KEY_PIN_LOCKOUT, 0L);
+        } catch (ClassCastException corruptedValue) {
+            // A malformed lockout marker must never remove the retry delay.
+            long lockoutUntil = System.currentTimeMillis() + LOCKOUT_MILLIS;
+            preferences.edit()
+                    .putLong(KEY_PIN_LOCKOUT, lockoutUntil)
+                    .putInt(KEY_PIN_FAILURES, 0)
+                    .apply();
+            return lockoutUntil;
+        }
+    }
+
+    private void recordPinFailure() {
+        int failures;
+        try {
+            failures = preferences.getInt(KEY_PIN_FAILURES, 0);
+            if (failures < 0) {
+                failures = 4;
+            }
+        } catch (ClassCastException corruptedValue) {
+            // Treat a damaged counter as the threshold's final failed attempt.
+            failures = 4;
+        }
+
+        if (failures >= 4) {
+            preferences.edit()
+                    .putLong(KEY_PIN_LOCKOUT, System.currentTimeMillis() + LOCKOUT_MILLIS)
+                    .putInt(KEY_PIN_FAILURES, 0)
+                    .apply();
+        } else {
+            preferences.edit().putInt(KEY_PIN_FAILURES, failures + 1).apply();
+        }
+    }
+
     public long getPinLockoutRemainingMillis() {
-        return Math.max(0L, preferences.getLong(KEY_PIN_LOCKOUT, 0L) - System.currentTimeMillis());
+        long lockoutUntil = readPinLockoutUntil();
+        long now = System.currentTimeMillis();
+        return lockoutUntil > now ? lockoutUntil - now : 0L;
     }
 
     private static byte[] derivePinHash(String pin, byte[] salt) {

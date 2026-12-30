@@ -466,6 +466,48 @@ public final class FirstRunSetupRegressionTest {
     }
 
     @Test
+    public void corruptedPinSaltOrHashFailsClosedWithoutCrashing() {
+        preferences.setParentPin(TEST_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("parent_pin_salt", "%%%").commit();
+        assertFalse("Malformed base64 salt must reject the PIN",
+                preferences.verifyParentPin(TEST_PIN));
+
+        preferences.setParentPin(TEST_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putInt("parent_pin_salt", 123).commit();
+        assertFalse("Wrong-typed salt must reject the PIN",
+                preferences.verifyParentPin(TEST_PIN));
+
+        preferences.setParentPin(TEST_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("parent_pin_hash", "AA==").commit();
+        assertFalse("A truncated hash must reject the PIN",
+                preferences.verifyParentPin(TEST_PIN));
+    }
+
+    @Test
+    public void corruptedPinLockoutAndFailureCounterFailClosedWithoutCrashing() {
+        preferences.setParentPin(TEST_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("pin_lockout_until", "not-a-number").commit();
+
+        assertFalse("A damaged lockout marker must not permit PIN entry",
+                preferences.verifyParentPin(TEST_PIN));
+        assertTrue("A damaged lockout marker must create a short fail-closed lockout",
+                preferences.getPinLockoutRemainingMillis() > 0L);
+
+        preferences.setParentPin(TEST_PIN);
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().putString("pin_failures", "not-an-integer").commit();
+
+        assertFalse("A wrong PIN with a damaged failure counter must be rejected",
+                preferences.verifyParentPin("000000"));
+        assertTrue("A damaged failure counter must trigger the retry lockout",
+                preferences.getPinLockoutRemainingMillis() > 0L);
+    }
+
+    @Test
     public void failedFinishDoesNotPartiallyReplaceExistingParentSettings() {
         preferences.setParentPin(TEST_PIN);
         preferences.setApprovedAppPackages(Collections.singleton("com.example.old"));
