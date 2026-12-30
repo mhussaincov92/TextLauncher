@@ -22,6 +22,46 @@ The standard workflow remains responsible for the full JVM suite and the full An
 
 A passing emulator run is not a substitute for testing the S4 mini. The emulator does not reproduce Samsung hardware, Pixel Experience customisations, the device's installed WebView provider, or the actual screen-reader/TTS combination.
 
+## Android-version differences: compatibility is not equal enforcement
+
+The API 28 lane deliberately checks whether the supervised-preview features remain usable on an older platform. It must not be treated as proof that API 28 applies the same privacy, background-execution, permission, or service rules as newer Android versions.
+
+The app currently targets API 34. Keep the device OS version and the app's target SDK separate in test reports: some behaviour changes apply because of the Android version running the app, while other changes are activated when the app targets a particular API level.
+
+Important differences for this project:
+
+| Platform | Relevant difference | Little Guardian test implication |
+|---|---|---|
+| Android 9 / API 28 | No Android 11 package-visibility filtering; foreground services already require the normal FOREGROUND_SERVICE permission for apps targeting API 28+; Android 9 also introduced App Standby and additional background-sensor/privacy limits. | Verify app discovery and service startup on this older platform. Do not assume Android 9 has no background restrictions. |
+| Android 10 / API 29 | ConnectivityManager.getConnectionOwnerUid() first exists here; Android 10 also changes background location, storage and foreground-service behaviour. | API 28 must report per-connection UID attribution as unavailable. Do not silently replace it with a weaker or allow-all decision. |
+| Android 11 / API 30 | Package visibility filtering applies to apps targeting API 30+; apps must declare the package queries needed for discovery. | Compare selectable-app and protected accessibility/TTS-service discovery on API 28 and API 30+. Missing visibility must not cause hidden apps to be treated as safe or approved. |
+| Android 12 / API 31 | Apps targeting API 31+ face restrictions on starting foreground services from the background; intent-filter components require explicit android:exported declarations. | Exercise service start from the intended visible parent flow, boot/recovery paths, and component boundaries on API 31+. API 28 passing does not validate these restrictions. |
+| Android 13 / API 33 | POST_NOTIFICATIONS becomes a runtime permission. A foreground service still has notification obligations even when notification permission is denied. | Test granted and denied notification permission. Ensure the parent can understand service state and reach Stop/recovery even when the notification is not shown in the normal notification drawer. |
+| Android 14 / API 34 | Apps targeting API 34+ must declare appropriate foreground-service types and permissions. The systemExempted type is limited to eligible system integrations, including properly configured VPN apps. | Validate the usage-monitor and VPN service types separately on API 34+. API 28 cannot exercise these gates. |
+
+Do not use a passing API 28 result to infer that modern service starts, package discovery, notification visibility, or VPN foreground promotion will work on API 31–34. Conversely, a modern-only restriction must not be treated as an API 28 regression if Android 9 does not implement that restriction.
+
+### Required cross-version checks
+
+- **App discovery:** compare the launcher app list and protected screen-reader/TTS package detection on API 28 and API 30+. Verify that the manifest queries are sufficient on modern Android and that an incomplete query result is not interpreted as proof that a package is absent or safe.
+- **Unsupported network attribution:** on API 28, confirm every feature depending on getConnectionOwnerUid() is explicitly unavailable. Keep the pure policy evaluator tests, but do not claim live per-app network attribution.
+- **Foreground-service lifecycle:** on API 28, verify the normal foreground-service permission and visible notification path. On API 31+, verify legitimate foreground start paths and background-start denial handling. On API 34, verify each declared service type and its required permission.
+- **Notification permission:** API 28 has no POST_NOTIFICATIONS runtime prompt. Test that flow only on API 33+; on API 28 verify normal notification-channel/foreground-service behaviour instead.
+- **Power management:** include screen-off, idle, app standby and reboot checks. Android 9 already has battery and standby limits, and OEM ROMs may add their own behaviour. Record actual results instead of assuming the older OS is more forgiving.
+- **Fail-safe behaviour:** when an API is missing, permission is denied, package visibility is incomplete, or a service is rejected, show an understandable unavailable/error state. Never silently widen access, switch to allow-all, or report an enforcement feature as active.
+
+### Platform reference links
+
+- [Android 9 behaviour changes for all apps](https://developer.android.com/about/versions/pie/android-9.0-changes-all)
+- [Android 9 foreground-service requirements for apps targeting API 28+](https://developer.android.com/about/versions/pie/android-9.0-changes-28)
+- [Android 10 behaviour changes](https://developer.android.com/about/versions/10/behavior-changes-all)
+- [ConnectivityManager.getConnectionOwnerUid() API reference](https://developer.android.com/reference/android/net/ConnectivityManager#getConnectionOwnerUid(int,java.net.InetSocketAddress,java.net.InetSocketAddress))
+- [Android 11 package visibility](https://developer.android.com/training/package-visibility)
+- [Android 12 behaviour changes](https://developer.android.com/about/versions/12/behavior-changes-12)
+- [Android 12 foreground-service start restrictions](https://developer.android.com/develop/background-work/services/fgs/restrictions-bg-start)
+- [Android 13 notification runtime permission](https://developer.android.com/develop/ui/views/notifications/notification-permission)
+- [Android 14 foreground-service type requirements](https://developer.android.com/about/versions/14/changes/fgs-types-required)
+
 ## Safety rules
 
 - Use preview mode only. Do not run `dpm set-device-owner` and do not activate Device Owner from ADB or Android Settings.
