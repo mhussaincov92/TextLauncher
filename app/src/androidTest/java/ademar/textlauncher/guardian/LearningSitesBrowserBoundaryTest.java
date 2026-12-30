@@ -1,7 +1,12 @@
 package ademar.textlauncher.guardian;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
 import android.net.Uri;
 import android.os.Message;
 import android.util.Log;
@@ -209,8 +214,59 @@ public final class LearningSitesBrowserBoundaryTest {
     }
 
 
+    private String describePackage(String packageName) {
+        PackageManager packageManager = context.getPackageManager();
+        try {
+            PackageInfo info = packageManager.getPackageInfo(packageName, 0);
+            boolean enabled = packageManager.getApplicationInfo(packageName, 0).enabled;
+            return "installed=true; enabled=" + enabled
+                    + "; versionName=" + info.versionName
+                    + "; versionCode=" + info.versionCode;
+        } catch (PackageManager.NameNotFoundException exception) {
+            return "installed=false";
+        }
+    }
+
+    private String describeSafeBrowsingManifestMetadata() {
+        try {
+            ApplicationInfo appInfo = context.getPackageManager().getApplicationInfo(
+                    context.getPackageName(), PackageManager.GET_META_DATA);
+            Bundle metadata = appInfo.metaData;
+            String key = "android.webkit.WebView.EnableSafeBrowsing";
+            if (metadata == null || !metadata.containsKey(key)) {
+                return "<absent; platform/provider default applies>";
+            }
+            return String.valueOf(metadata.get(key));
+        } catch (PackageManager.NameNotFoundException exception) {
+            return "<could not read own application metadata>";
+        }
+    }
+
     @Test
     public void safeBrowsingIsEnabledWhenTheActiveProviderSupportsIt() throws Exception {
+        String tag = "LittleGuardianWebViewTest";
+        PackageInfo provider = WebView.getCurrentWebViewPackage();
+        String providerDescription = provider == null
+                ? "unknown WebView provider"
+                : provider.packageName + " " + provider.versionName
+                        + " (versionCode " + provider.versionCode + ")";
+        String verifierConsentHint = Settings.Global.getString(
+                context.getContentResolver(), "package_verifier_user_consent");
+        String verifierEnabledHint = Settings.Global.getString(
+                context.getContentResolver(), "package_verifier_enable");
+
+        Log.i(tag, "DEVICE_SDK=" + Build.VERSION.SDK_INT
+                + "; RELEASE=" + Build.VERSION.RELEASE
+                + "; FINGERPRINT=" + Build.FINGERPRINT);
+        Log.i(tag, "PROVIDER=" + providerDescription
+                + "; APP_SAFE_BROWSING_MANIFEST="
+                + describeSafeBrowsingManifestMetadata());
+        Log.i(tag, "GMS_PACKAGE=" + describePackage("com.google.android.gms")
+                + "; PLAY_STORE_PACKAGE=" + describePackage("com.android.vending"));
+        Log.i(tag, "PACKAGE_VERIFIER_USER_CONSENT_HINT=" + verifierConsentHint
+                + "; PACKAGE_VERIFIER_ENABLED_HINT=" + verifierEnabledHint
+                + "; NOTE=these Settings values are diagnostic hints only, not proof of WebView consent");
+
         CountDownLatch initialized = new CountDownLatch(1);
         AtomicBoolean safeBrowsingAvailable = new AtomicBoolean(false);
         WebView.startSafeBrowsing(context.getApplicationContext(), success -> {
@@ -221,28 +277,39 @@ public final class LearningSitesBrowserBoundaryTest {
         assertTrue("WebView Safe Browsing initialization must return a result",
                 initialized.await(10, TimeUnit.SECONDS));
 
-        PackageInfo provider = WebView.getCurrentWebViewPackage();
-        String providerDescription = provider == null
-                ? "unknown WebView provider"
-                : provider.packageName + " " + provider.versionName
-                        + " (versionCode " + provider.versionCode + ")";
-        Log.i("LittleGuardianWebViewTest",
-                "SAFE_BROWSING_INITIALIZED=" + safeBrowsingAvailable.get()
-                        + "; PROVIDER=" + providerDescription);
-
         try (ActivityScenario<LearningSitesActivity> scenario =
                      ActivityScenario.launch(LearningSitesActivity.class)) {
             scenario.onActivity(activity -> {
+                WebView settingProbe = new WebView(activity);
+                boolean initialSetting = settingProbe.getSettings().getSafeBrowsingEnabled();
+                settingProbe.getSettings().setSafeBrowsingEnabled(false);
+                boolean afterExplicitDisable =
+                        settingProbe.getSettings().getSafeBrowsingEnabled();
+                settingProbe.getSettings().setSafeBrowsingEnabled(true);
+                boolean afterExplicitEnable =
+                        settingProbe.getSettings().getSafeBrowsingEnabled();
+
                 WebView view = activity.createWebView();
-                if (safeBrowsingAvailable.get()) {
-                    assertTrue("A provider that initialized Safe Browsing must leave it enabled",
-                            view.getSettings().getSafeBrowsingEnabled());
-                } else {
-                    Log.w("LittleGuardianWebViewTest",
-                            "SAFE_BROWSING_UNAVAILABLE: this provider cannot confirm Safe Browsing; "
-                                    + "do not claim this extra protection is active.");
-                }
+                boolean activityViewSetting = view.getSettings().getSafeBrowsingEnabled();
+                Log.i(tag, "SAFE_BROWSING_INITIALIZED=" + safeBrowsingAvailable.get()
+                        + "; RAW_WEBVIEW_INITIAL=" + initialSetting
+                        + "; RAW_WEBVIEW_AFTER_SET_FALSE=" + afterExplicitDisable
+                        + "; RAW_WEBVIEW_AFTER_SET_TRUE=" + afterExplicitEnable
+                        + "; LEARNING_SITES_WEBVIEW_SETTING=" + activityViewSetting);
+
+                settingProbe.destroy();
                 view.destroy();
+
+                if (safeBrowsingAvailable.get()) {
+                    assertTrue("Provider initialization succeeded, but Learning Sites WebView "
+                                    + "reports Safe Browsing disabled. See preceding "
+                                    + "LittleGuardianWebViewTest diagnostics.",
+                            activityViewSetting);
+                } else {
+                    Log.w(tag, "SAFE_BROWSING_INITIALIZATION_UNAVAILABLE: the provider did not "
+                            + "confirm Safe Browsing initialization; do not claim this additional "
+                            + "protection is active.");
+                }
             });
         }
     }
