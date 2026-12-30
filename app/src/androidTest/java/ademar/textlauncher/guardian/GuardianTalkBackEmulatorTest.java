@@ -48,6 +48,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(AndroidJUnit4.class)
 public final class GuardianTalkBackEmulatorTest {
     private static final String TAG = "GuardianTalkBackTest";
+    private static final String TEST_PARENT_PIN = "246810";
 
     private Context context;
     private String originalEnabledServices;
@@ -85,8 +86,7 @@ public final class GuardianTalkBackEmulatorTest {
         }
     }
 
-    @Test
-    public void talkBackCanBeEnabledForTabNavigationWhenEmulatorProvidesIt() throws Exception {
+    private void enableTalkBackWhenEmulatorProvidesIt() throws Exception {
         AccessibilityManager manager =
                 (AccessibilityManager) context.getSystemService(Context.ACCESSIBILITY_SERVICE);
         Assume.assumeTrue("Android did not expose an AccessibilityManager", manager != null);
@@ -115,8 +115,19 @@ public final class GuardianTalkBackEmulatorTest {
                 talkBack != null);
 
         String talkBackId = talkBack.getId();
+        boolean alreadyEnabled = false;
+        if (originalEnabledServices != null) {
+            for (String enabledId : originalEnabledServices.split(":")) {
+                if (talkBackId.equals(enabledId)) {
+                    alreadyEnabled = true;
+                    break;
+                }
+            }
+        }
         String combined = originalEnabledServices == null || originalEnabledServices.isEmpty()
-                ? talkBackId : originalEnabledServices + ":" + talkBackId;
+                ? talkBackId
+                : (alreadyEnabled ? originalEnabledServices
+                : originalEnabledServices + ":" + talkBackId);
         runShell("settings put secure enabled_accessibility_services " + shellQuote(combined));
         runShell("settings put secure accessibility_enabled 1");
 
@@ -135,7 +146,11 @@ public final class GuardianTalkBackEmulatorTest {
             SystemClock.sleep(200L);
         }
         assertTrue("TalkBack must be active before its navigation test starts", active);
+    }
 
+    @Test
+    public void talkBackCanBeEnabledForTabNavigationWhenEmulatorProvidesIt() throws Exception {
+        enableTalkBackWhenEmulatorProvidesIt();
         AccessibilityChecks.enable().setRunChecksFromRootView(true);
         try (ActivityScenario<GuardianInstallRoleActivity> scenario =
                      ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
@@ -158,7 +173,36 @@ public final class GuardianTalkBackEmulatorTest {
         onView(withText(R.string.parent_key_status)).check(matches(isDisplayed()));
         assertEquals(GuardianInstallRole.Role.PARENT,
                 new GuardianPreferences(context).getInstallRole(false));
-        Log.i(TAG, "TALKBACK_ACTIVE_KEYBOARD_NAVIGATION_PASSED; emulator audio output is disabled");
+        Log.i(TAG, "TALKBACK_ACTIVE_ROLE_CHOOSER_KEYBOARD_NAVIGATION_PASSED; emulator audio output is disabled");
+    }
+
+    @Test
+    public void talkBackCanReachParentControlsFromChildLauncherWithTabAndEnter() throws Exception {
+        enableTalkBackWhenEmulatorProvidesIt();
+
+        context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
+                .edit().clear().commit();
+        GuardianPreferences preferences = new GuardianPreferences(context);
+        assertTrue("TalkBack launcher test must explicitly select Child",
+                preferences.selectInstallRole(GuardianInstallRole.Role.CHILD));
+        preferences.setParentPin(TEST_PARENT_PIN);
+        preferences.setDailyTimeLimitEnabled(false);
+        assertTrue(GuardianInstallRoleNavigation.setChildHomeEntryEnabled(context, true));
+
+        AccessibilityChecks.enable().setRunChecksFromRootView(true);
+        try (ActivityScenario<Activity> scenario = ActivityScenario.launch(Activity.class)) {
+            onView(withId(ademar.textlauncher.R.id.filter))
+                    .perform(click(), pressKey(KeyEvent.KEYCODE_TAB));
+            onView(withId(ademar.textlauncher.R.id.open_parent_controls))
+                    .check(matches(isFocused()))
+                    .perform(pressKey(KeyEvent.KEYCODE_ENTER));
+
+            onView(withText(R.string.parent_pin))
+                    .check(matches(isDisplayed()));
+            onView(withText(R.string.unlock)).check(matches(isDisplayed()));
+        }
+
+        Log.i(TAG, "TALKBACK_ACTIVE_CHILD_LAUNCHER_TO_PARENT_PIN_KEYBOARD_NAVIGATION_PASSED; emulator audio output is disabled");
     }
 
     private String shellQuote(String value) {

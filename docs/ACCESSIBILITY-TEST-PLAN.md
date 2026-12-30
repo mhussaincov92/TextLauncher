@@ -127,6 +127,7 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 
 - The Android 12 Google APIs emulator test discovers installed spoken accessibility services through AccessibilityManager. When TalkBack is present, it enables the actual TalkBack service for the duration of the test, checks that Android reports it active, then uses Tab and Enter to reach and activate the off-screen Parent role button.
 - If the emulator image does not include TalkBack, the test is explicitly skipped with the service inventory in its log; it must not silently claim TalkBack coverage.
+- With TalkBack active, tests cover both the first-install role chooser's off-screen Parent button and the Child launcher's Tab-to-Parent-controls / Enter-to-open-PIN path.
 - The workflow runs the emulator with audio disabled. This test verifies a live TalkBack service and its interaction with accessible controls, but cannot judge audible speech quality, voice selection, or speech latency. Those remain manual TalkBack/SandFly/eSpeak-NG release checks on hardware.
 
 ## First-install role chooser keyboard access
