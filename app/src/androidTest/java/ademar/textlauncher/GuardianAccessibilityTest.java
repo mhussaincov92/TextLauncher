@@ -13,6 +13,8 @@ import androidx.test.espresso.accessibility.AccessibilityChecks;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import ademar.textlauncher.guardian.GuardianInstallRole;
+import ademar.textlauncher.guardian.GuardianInstallRoleActivity;
 import ademar.textlauncher.guardian.GuardianPreferences;
 import ademar.textlauncher.guardian.GuardianNetworkFilterService;
 import ademar.textlauncher.guardian.GuardianVpnAvailability;
@@ -70,25 +72,32 @@ public final class GuardianAccessibilityTest {
     }
 
     @Test
-    public void freshInstallShowsPreparationOrRestartAndWaitsBeforeWizard() {
+    public void freshInstallChoosesChildBeforeShowingPreparationAndWaitingForWizard() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                 .edit().clear().commit();
 
         AccessibilityChecks.enable().setRunChecksFromRootView(true);
-        try (ActivityScenario<ademar.textlauncher.guardian.FirstRunSetupActivity> scenario =
-                     ActivityScenario.launch(ademar.textlauncher.guardian.FirstRunSetupActivity.class)) {
-            // The emulator may already have Little Guardian selected as Home.
-            // In that case the correct first screen is the restart message.
-            onView(anyOf(
-                    withText(R.string.setup_prepare_title),
-                    withText(R.string.setup_ready_title)
-            )).check(matches(isDisplayed()));
-            onView(withText(R.string.setup_choose_home)).check(matches(allOf(
-                    isDisplayed(), isClickable(), isFocusable()
-            )));
-            onView(withText(R.string.setup_welcome_title)).check(doesNotExist());
+        try (ActivityScenario<GuardianInstallRoleActivity> roleScenario =
+                     ActivityScenario.launch(GuardianInstallRoleActivity.class)) {
+            onView(withText(R.string.install_role_title)).check(matches(isDisplayed()));
+            onView(withText(R.string.install_role_child_button)).perform(click());
         }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        assertEquals("A fresh install must select Child before entering its setup wizard",
+                GuardianInstallRole.Role.CHILD,
+                new GuardianPreferences(context).getInstallRole(false));
+        // The emulator may already have Little Guardian selected as Home.
+        // In that case the correct first Child screen is the restart message.
+        onView(anyOf(
+                withText(R.string.setup_prepare_title),
+                withText(R.string.setup_ready_title)
+        )).check(matches(isDisplayed()));
+        onView(withText(R.string.setup_choose_home)).check(matches(allOf(
+                isDisplayed(), isClickable(), isFocusable()
+        )));
+        onView(withText(R.string.setup_welcome_title)).check(doesNotExist());
     }
 
     @Test

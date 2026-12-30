@@ -140,6 +140,8 @@ The same Android APK is the product decision: one download, one package identity
 
 No Device Owner activation until the complete independent recovery path and normal-use rollback have been demonstrated on actual hardware.
 
-### First-run setup role isolation — next prepared batch
+### First-run setup role isolation — implementation and CI follow-up
 
-The next small foundation change applies the same direct-entry protection to First Run Setup: resolve Child / Parent / Unselected before creating the Usage Access reader or reading/writing wizard preparation state, then recheck the role when returning from Android Settings. Regression coverage will exercise direct Parent and unselected launches, late lifecycle returns, and Child wizard recreation. This remains a safety boundary, not a new wizard feature.
+First Run Setup now resolves Child / Parent / Unselected before creating the Usage Access reader or reading/writing wizard preparation state, and rechecks the role when returning from Android Settings. Direct Parent entry routes to Parent Key; direct unselected entry routes to the role chooser. Regression tests cover both direct entries, late lifecycle returns, and Child wizard recreation.
+
+Run #102 on commit 49712b2 passed the build, JVM tests and all 27 FirstRunSetupRegressionTest instrumentation cases, including the four new role-boundary tests. The overall emulator suite found nine failures in the older GuardianAccessibilityTest fixtures: the fresh-install wizard test skipped the new role chooser, and a Parent-role lifecycle test left a PackageManager Home-component override behind. The test-only follow-up now selects Child through the fresh-install role chooser and restores the component override after each test. The production role guard is unchanged; the follow-up automatic CI run must validate the complete suite before this batch is marked green.

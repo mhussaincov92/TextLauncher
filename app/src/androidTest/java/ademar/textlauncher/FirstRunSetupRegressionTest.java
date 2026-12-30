@@ -75,7 +75,16 @@ public final class FirstRunSetupRegressionTest {
 
     @After
     public void removeUsageAccessOverride() throws Exception {
-        setUsageAccess("default");
+        try {
+            setUsageAccess("default");
+        } finally {
+            // Orchestrator clears app data, but PackageManager component overrides
+            // survive between invocations. Restore the normal Child Home entry.
+            context.getPackageManager().setComponentEnabledSetting(
+                    new android.content.ComponentName(context, ademar.textlauncher.Activity.class),
+                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                    android.content.pm.PackageManager.DONT_KILL_APP);
+        }
     }
 
     private void setUsageAccess(String mode) throws Exception {
