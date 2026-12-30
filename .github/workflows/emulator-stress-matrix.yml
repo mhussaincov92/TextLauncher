@@ -1,0 +1,133 @@
+name: Android constrained-device emulator matrix
+
+on:
+  push:
+    branches:
+      - test/android-9-compatibility
+
+permissions:
+  contents: read
+
+concurrency:
+  group: little-guardian-emulator-stress-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  constrained-emulator-tests:
+    name: ${{ matrix.lane }} (API ${{ matrix.api_level }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - lane: api28-standard
+            api_level: 28
+            cores: 2
+            ram_size: 2048M
+            heap_size: 512M
+            font_scale: "1.0"
+          - lane: api28-constrained
+            api_level: 28
+            cores: 1
+            ram_size: 1536M
+            heap_size: 256M
+            font_scale: "1.3"
+          - lane: api31-constrained
+            api_level: 31
+            cores: 1
+            ram_size: 1536M
+            heap_size: 256M
+            font_scale: "1.0"
+          - lane: api34-standard
+            api_level: 34
+            cores: 2
+            ram_size: 2048M
+            heap_size: 512M
+            font_scale: "1.0"
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android 34 SDK components
+        run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Enable KVM for Android Emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Run focused Guardian instrumentation on the configured emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api_level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          cores: ${{ matrix.cores }}
+          ram-size: ${{ matrix.ram_size }}
+          heap-size: ${{ matrix.heap_size }}
+          avd-name: guardian-${{ matrix.lane }}
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          disable-spellchecker: true
+          enable-hw-keyboard: true
+          script: |
+            mkdir -p app/build/reports/emulator-stress
+            {
+              echo "Lane: ${{ matrix.lane }}"
+              echo "Configured API: ${{ matrix.api_level }}"
+              echo "Configured CPU cores: ${{ matrix.cores }}"
+              echo "Configured RAM: ${{ matrix.ram_size }}"
+              echo "Configured AVD heap: ${{ matrix.heap_size }}"
+              echo "Font scale: ${{ matrix.font_scale }}"
+              adb shell getprop ro.build.version.release
+              adb shell getprop ro.build.version.sdk
+              adb shell cat /proc/meminfo | head -n 12
+              adb shell cat /sys/devices/system/cpu/online || true
+              adb shell df -h /data || true
+            } > "app/build/reports/emulator-stress/${{ matrix.lane }}-device.txt"
+
+            adb shell settings put system font_scale "${{ matrix.font_scale }}"
+
+            set +e
+            ./gradlew --no-daemon connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=ademar.textlauncher.guardian.GuardianInstallRoleEntryPointTest,ademar.textlauncher.guardian.GuardianServiceRoleBoundaryTest,ademar.textlauncher.guardian.GuardianNetworkFilterLifecycleTest,ademar.textlauncher.guardian.LearningSitesBrowserBoundaryTest,ademar.textlauncher.guardian.GuardianTalkBackEmulatorTest
+            test_exit=$?
+
+            adb shell dumpsys meminfo com.localguardian.littleguardian > "app/build/reports/emulator-stress/${{ matrix.lane }}-app-meminfo.txt" || true
+            adb logcat -d -t 3000 > "app/build/reports/emulator-stress/${{ matrix.lane }}-logcat.txt" || true
+            adb shell settings put system font_scale 1.0 || true
+
+            exit "$test_exit"
+
+      - name: Upload instrumentation and emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-stress-${{ matrix.lane }}-reports
+          path: |
+            app/build/reports/androidTests/connected/debug/
+            app/build/outputs/androidTest-results/connected/debug/
+            app/build/reports/emulator-stress/
+          if-no-files-found: ignore
+          retention-days: 14
