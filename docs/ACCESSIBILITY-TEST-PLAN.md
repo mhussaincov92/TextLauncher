@@ -123,10 +123,21 @@ CI runs this suite on Android 12/API 31 at normal and 1.3 font scales. This rema
 - Emulator tests verify these component boundaries; manual TalkBack/SandFly navigation and physical Android 9 / Android 16 behaviour remain required release checks.
 
 
+## TalkBack-enabled keyboard navigation
+
+- The Android 12 Google APIs emulator test discovers installed spoken accessibility services through AccessibilityManager. When TalkBack is present, it enables the actual TalkBack service for the duration of the test, checks that Android reports it active, then uses Tab and Enter to reach and activate the off-screen Parent role button.
+- If the emulator image does not include TalkBack, the test is explicitly skipped with the service inventory in its log; it must not silently claim TalkBack coverage.
+- The workflow runs the emulator with audio disabled. This test verifies a live TalkBack service and its interaction with accessible controls, but cannot judge audible speech quality, voice selection, or speech latency. Those remain manual TalkBack/SandFly/eSpeak-NG release checks on hardware.
+
 ## First-install role chooser keyboard access
 
 - The role chooser has a focusable heading and two native labelled buttons. Keyboard-only instrumentation sends Tab from the heading to Child, then Tab to the off-screen Parent choice, and Enter to select Parent. The test verifies Parent Key is shown and the Child Home entry is disabled.
 - Keep the Parent option reachable through ordinary focus movement and scrolling at default and enlarged text sizes; do not rely on touch-only scrolling.
+
+## Cross-screen navigation integration
+
+- The end-to-end Android test starts in the Child launcher, opens the approved learning-sites picker, returns to the launcher, enters the Parent PIN, opens Parent controls, and returns through Preview Child launcher. The approved host and Child installation role must remain intact throughout.
+- Direct component-entry and service-boundary tests remain separate: cross-screen navigation must not replace role guards inside activities, services, and receivers.
 
 ## First-run wizard role isolation
 

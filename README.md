@@ -35,7 +35,7 @@ The app is intentionally text-first: no remote content, analytics SDK, animated 
 
 These changes reduce Little Guardian's own avoidable work. They cannot repair slow firmware, a busy Android system or weak storage/CPU in the tablet. Performance claims still require measurements on the actual Unisoc device, especially memory use, startup-to-first-focus time, TalkBack speech latency and idle battery drain.
 
-See docs/PERFORMANCE-PLAN.md for the measurement plan.
+See docs/PERFORMANCE-PLAN.md for the measurement plan and docs/RELEASE-READINESS.md for the current release gates.
 
 ## Accessibility and speech
 

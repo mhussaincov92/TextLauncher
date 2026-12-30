@@ -26,6 +26,12 @@ The first query after a process restart or local midnight still performs a wider
 - Do not disable Android hardware acceleration globally or force software rendering without measurement. That can make the interface slower.
 - Never reduce speech service priority, disable animations system-wide, or suspend TalkBack, SandFly or TTS as a performance shortcut.
 
+## Emulator memory regression checks
+
+- `GuardianMemoryFootprintTest` records package PSS, Java heap use and native heap allocation for the Child launcher, Parent Key, and Learning Sites with a locally loaded WebView page. It uses no remote page or network request.
+- Starting emulator PSS ceilings are 192 MiB for the Child launcher, 160 MiB for Parent Key, and 256 MiB for the browser/WebView state. These are regression ceilings, not claims about actual device use or a substitute for a measured Unisoc baseline.
+- The test records the measured values in the instrumentation logcat artifact at normal and 1.3× font scale. Same-package renderer processes are included when Android exposes them to the app process.
+
 ## Measurements before further tuning
 
 Use the Android 12 emulator for repeatable regression tests, but measure actual frame time, memory and CPU on the Unisoc tablet before claiming an improvement. Record at minimum:

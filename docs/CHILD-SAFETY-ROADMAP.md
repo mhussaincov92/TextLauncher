@@ -150,6 +150,13 @@ Run #102 on commit 49712b2 passed the build, JVM tests and all 27 FirstRunSetupR
 
 PIN verification now validates the stored salt and hash lengths, treats malformed base64 and wrong-typed preference values as invalid credentials, repairs a wrong-typed lockout marker into a short fail-closed lockout, and treats a damaged failed-attempt counter as the threshold attempt rather than bypassing rate limiting. Instrumentation tests cover malformed, truncated and wrong-typed values; automatic CI must validate the change.
 
+### Keyboard, memory and cross-screen integration pass
+
+- The existing keyboard tests cover Child launcher entry into Parent controls and the off-screen Parent role choice. A new emulator probe now looks for a real installed TalkBack service, enables it temporarily when present, and repeats Tab/Enter navigation with TalkBack active. If the Google APIs image has no TalkBack package, the test reports a skip rather than claiming spoken coverage; audible output remains a hardware check.
+- PSS instrumentation samples the Child launcher, Parent Key and a locally loaded Learning Sites WebView. Starting emulator guardrails are 192 MiB, 160 MiB and 256 MiB respectively; actual sample values are recorded for review and must be checked against the Unisoc device.
+- A cross-screen journey test connects Child launcher, approved learning-site picker, Parent PIN, Parent controls and return to the Child launcher. These checks complement the direct-entry role and service-boundary tests.
+- These additions are queued for automatic CI after the role-return lifecycle assertion correction. No test result is assumed until the corresponding run finishes.
+
 ### Wizard role-return lifecycle test correction
 
 The role-return instrumentation initially expected the old wizard to remain RESUMED after changing the role. The correct guard launches Parent Key / the role chooser and finishes the stale wizard, so ActivityScenario correctly observed DESTROYED. The regression now asserts that expected destruction and verifies the destination screen; no production role-routing behaviour was changed.
