@@ -65,12 +65,21 @@ public final class ParentKeyProtocolTest {
 
     @Test
     public void preparedSignatureCanBeCompletedAfterAuthenticationBridge() throws Exception {
-        Signature operation = ParentKeyProtocol.createApprovalSignatureOperation(
-                challenge, parent.getPrivate());
-        String approval = ParentKeyProtocol.completeApprovalQr(challenge, operation);
+        ParentKeyProtocol.PreparedApproval operation =
+                ParentKeyProtocol.createApprovalSignatureOperation(challenge, parent.getPrivate());
+        String approval = ParentKeyProtocol.completeApprovalQr(operation);
         ParentKeyProtocol.Authorization result = ParentKeyProtocol.authorize(
                 approval, challenge, parent.getPublic(), NOW, new MemoryReplayGuard());
         assertEquals(challenge.getAction(), result.getAction());
+    }
+
+    @Test
+    public void preparedApprovalCanBeCompletedOnlyOnce() throws Exception {
+        ParentKeyProtocol.PreparedApproval operation =
+                ParentKeyProtocol.createApprovalSignatureOperation(challenge, parent.getPrivate());
+        ParentKeyProtocol.completeApprovalQr(operation);
+        assertThrows(GeneralSecurityException.class,
+                () -> ParentKeyProtocol.completeApprovalQr(operation));
     }
 
     @Test

@@ -192,8 +192,8 @@ public final class ParentKeyIdentity {
             throw new GeneralSecurityException("Create the Parent Key on this installation first.");
         }
 
-        Signature operation = ParentKeyProtocol.createApprovalSignatureOperation(
-                challenge, pair.getPrivate());
+        ParentKeyProtocol.PreparedApproval operation =
+                ParentKeyProtocol.createApprovalSignatureOperation(challenge, pair.getPrivate());
         int authenticators = allowedAuthenticators();
         int availability = BiometricManager.from(activity).canAuthenticate(authenticators);
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
@@ -220,7 +220,7 @@ public final class ParentKeyIdentity {
                                 return;
                             }
                             callback.onApprovalReady(
-                                    ParentKeyProtocol.completeApprovalQr(challenge, authenticated));
+                                    ParentKeyProtocol.completeApprovalQr(operation));
                         } catch (GeneralSecurityException failure) {
                             callback.onAuthenticationError(
                                     BiometricPrompt.ERROR_UNABLE_TO_PROCESS,

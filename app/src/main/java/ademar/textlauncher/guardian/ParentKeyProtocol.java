@@ -91,6 +91,18 @@ public final class ParentKeyProtocol {
         private byte[] payload() { return payload.clone(); }
     }
 
+    /** A signature operation bound to one immutable challenge. */
+    public static final class PreparedApproval {
+        private final Challenge challenge;
+        private final Signature signature;
+        private boolean completed;
+
+        private PreparedApproval(Challenge challenge, Signature signature) {
+            this.challenge = challenge;
+            this.signature = signature;
+        }
+    }
+
     public static final class Authorization {
         private final Action action;
         private final byte[] deviceId;
@@ -138,29 +150,35 @@ public final class ParentKeyProtocol {
         return parsePayload(decodeCanonical(qrText.substring(CHALLENGE_PREFIX.length())));
     }
 
-    /** Prepare a Signature before biometric authentication and pass it as a CryptoObject. */
-    public static Signature createApprovalSignatureOperation(Challenge challenge, PrivateKey parentKey)
-            throws GeneralSecurityException {
+    /**
+     * Prepare a Signature before biometric authentication and pass it as a CryptoObject.
+     * The challenge is retained inside this object so a caller cannot accidentally
+     * complete the authenticated operation for a different request.
+     */
+    public static PreparedApproval createApprovalSignatureOperation(
+            Challenge challenge, PrivateKey parentKey) throws GeneralSecurityException {
         if (challenge == null || !isP256(parentKey)) {
             throw new GeneralSecurityException("A P-256 parent private key is required");
         }
         Signature signer = Signature.getInstance("SHA256withECDSA");
         signer.initSign(parentKey);
-        signer.update(DOMAIN);
-        signer.update(challenge.payload());
-        return signer;
+        return new PreparedApproval(challenge, signer);
     }
 
     /**
-     * Finish the one-use response QR using the Signature returned by an authenticated
-     * AndroidX BiometricPrompt CryptoObject. The child still verifies every field.
+     * Finish the one-use response QR only after BiometricPrompt returns the authenticated
+     * Signature. The signed message is supplied after authentication, not before it.
      */
-    public static String completeApprovalQr(Challenge challenge, Signature authenticatedSigner)
+    public static synchronized String completeApprovalQr(PreparedApproval prepared)
             throws GeneralSecurityException {
-        if (challenge == null || authenticatedSigner == null) {
-            throw new GeneralSecurityException("Challenge and authenticated signature required");
+        if (prepared == null || prepared.completed) {
+            throw new GeneralSecurityException("A fresh authenticated approval operation is required");
         }
-        byte[] signature = authenticatedSigner.sign();
+        prepared.completed = true;
+        prepared.signature.update(DOMAIN);
+        prepared.signature.update(prepared.challenge.payload());
+        byte[] signature = prepared.signature.sign();
+        Challenge challenge = prepared.challenge;
         if (signature.length < 8 || signature.length > 80) {
             throw new GeneralSecurityException("Unexpected ECDSA signature length");
         }
@@ -175,7 +193,7 @@ public final class ParentKeyProtocol {
     /** JVM-test convenience path; production Parent Key uses the authenticated operation above. */
     public static String createApprovalQr(Challenge challenge, PrivateKey parentKey)
             throws GeneralSecurityException {
-        return completeApprovalQr(challenge,
+        return completeApprovalQr(
                 createApprovalSignatureOperation(challenge, parentKey));
     }
 
