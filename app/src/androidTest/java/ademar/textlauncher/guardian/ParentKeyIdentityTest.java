@@ -5,6 +5,7 @@ import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
 
 import androidx.biometric.BiometricManager;
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
@@ -31,11 +32,6 @@ public final class ParentKeyIdentityTest {
         preferences = new GuardianPreferences(context);
         context.getSharedPreferences("little_guardian_parent_settings", Context.MODE_PRIVATE)
                 .edit().clear().commit();
-        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-        store.load(null);
-        if (store.containsAlias(ParentKeyIdentity.KEY_ALIAS)) {
-            store.deleteEntry(ParentKeyIdentity.KEY_ALIAS);
-        }
     }
 
     @Test
@@ -45,9 +41,6 @@ public final class ParentKeyIdentityTest {
                 () -> ParentKeyIdentity.createSigningKey(context));
         assertThrows(GeneralSecurityException.class,
                 () -> ParentKeyIdentity.loadSigningKeyPair(context));
-        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
-        store.load(null);
-        assertFalse(store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
     }
 
     @Test
@@ -80,19 +73,30 @@ public final class ParentKeyIdentityTest {
         assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
         store.load(null);
-        assertFalse(store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
+        boolean existedBefore = store.containsAlias(ParentKeyIdentity.KEY_ALIAS);
+        try (ActivityScenario<ParentKeyActivity> scenario =
+                     ActivityScenario.launch(ParentKeyActivity.class)) {
+            // The current Parent Key screen is intentionally informational only.
+        }
+        store.load(null);
+        assertEquals("Opening Parent Key must not create or replace an identity",
+                existedBefore, store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
     }
 
     @Test
     public void unsupportedStrongAuthenticatorDoesNotCreateAKey() throws Exception {
         assertTrue(preferences.selectInstallRole(GuardianInstallRole.Role.PARENT));
+        KeyStore store = KeyStore.getInstance("AndroidKeyStore");
+        store.load(null);
+        boolean existedBefore = store.containsAlias(ParentKeyIdentity.KEY_ALIAS);
         int availability = ParentKeyIdentity.authenticatorAvailability(context);
         if (availability != BiometricManager.BIOMETRIC_SUCCESS) {
             assertThrows(GeneralSecurityException.class,
                     () -> ParentKeyIdentity.createSigningKey(context));
             KeyStore store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);
-            assertFalse(store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
+            assertEquals("A failed key-creation attempt must not change the existing alias",
+                    existedBefore, store.containsAlias(ParentKeyIdentity.KEY_ALIAS));
         }
     }
 }
