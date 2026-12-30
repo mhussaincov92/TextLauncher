@@ -21,6 +21,12 @@ This plan supplements, rather than replaces, the Android 9 legacy lane and physi
 - Keep Android Settings and the original Home app available in any physical-device test.
 - Never turn an unavailable capability into an allow-all decision or describe a prototype as enforcement.
 
+## Coordination with the main development iteration
+
+The main/foundation iteration owns the remaining first-run wizard ActivityScenario lifecycle race and its repeatable CI proof. This Android 9 iteration must not duplicate or import that fix. Its current product investigation is WebView Safe Browsing: determine why the Android 9 provider reports successful initialisation while the Learning Sites WebView reports the setting disabled, and establish the protection actually available.
+
+Share findings through repository documentation and exact commit/run references. Keep code changes and test conclusions within the assigned branch.
+
 ## How emulator execution works
 
 GitHub Actions does not share the developer's local emulator. Each matrix job on a GitHub-hosted runner creates and boots its own AVD using `reactivecircus/android-emulator-runner@v2`, runs its assigned tests, uploads reports, and then shuts the emulator down.
@@ -87,6 +93,30 @@ When a lane fails:
 5. Preserve the failure evidence and document the reason for any platform-specific expectation.
 6. Never delete an assertion merely because a device cannot satisfy it; decide and document whether the capability is required, unavailable, or an explicitly accepted limitation.
 
+## Safe Browsing investigation notes
+
+The diagnostic question has two distinct parts:
+
+1. `WebView.startSafeBrowsing()` reports whether the provider successfully initialised the resources used by Safe Browsing. Android's API documentation says URLs are not guaranteed to be protected until this callback returns `true`; the method prepares resources and is not itself a read-back of an individual WebView's setting.
+2. `WebSettings.getSafeBrowsingEnabled()` reports whether Safe Browsing is enabled for that WebView instance. Little Guardian's `LearningSitesActivity.createWebView()` explicitly calls `setSafeBrowsingEnabled(true)`, so a later `false` value requires investigation.
+
+At the time of the first matrix setup, the app manifest had no `android.webkit.WebView.EnableSafeBrowsing=false` metadata. The Android 9 provider recorded by earlier CI runs was `com.android.chrome` version `69.0.3497.100`. New instrumentation diagnostics now record the provider/build, effective application metadata, GMS and Play Store package presence/enabled/version state, non-authoritative package-verifier setting hints, and the getter before and after explicit `setSafeBrowsingEnabled(false/true)` calls. The existing assertion remains in place when initialization reports success.
+
+Chromium's current Safe Browsing implementation notes explain that, for its GMS-based downstream WebView implementation, missing/disabled/out-of-date Google Play Services prevents real Safe Browsing checks (apart from test-only hard-coded URLs), and the user must opt into Google Play Protect's Verify Apps setting. This is a credible investigation lead, **not yet a proven explanation for the specific Android 9 WebView 69 provider**. Do not infer Play Protect consent from the package-verifier Settings values logged by the test.
+
+A later behavioral probe should use Chromium's documented hard-coded Safe Browsing test URL in an isolated WebView and observe the Safe Browsing callback/interstitial. This is a test-only URL, not a production browsing destination. Preserve the app's independent HTTPS host allowlist checks; they do not substitute for malicious-site reputation checking.
+
+References:
+- [Android WebView Safe Browsing API](https://developer.android.com/reference/android/webkit/WebView#startSafeBrowsing(android.content.Context,android.webkit.ValueCallback))
+- [Chromium Android WebView Safe Browsing implementation and consent requirements](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/safe_browsing/README.md)
+- [Chromium's documented hard-coded Safe Browsing test URLs](https://chromium.googlesource.com/chromium/src/+/main/android_webview/browser/safe_browsing/README.md#hard-coded-urls)
+
+### Emulator matrix harness correction
+
+The first matrix run (#1, run ID `52705460417`, initial workflow commit `6d61af3`) created the API 28 emulators and completed their Android boot. The first two jobs then stopped before instrumentation because the emulator action executes each parsed script line as a separate shell command; a multi-line brace group therefore failed with a shell syntax error. The `adb: device offline` line during early startup was transient and was followed by a successful boot. This was a CI script-harness defect, not an app test failure and not an emulator boot failure.
+
+The workflow now invokes one checked-in script, `bash scripts/run-emulator-stress-tests.sh`, as a single command. That script waits for boot completion, collects provider/GMS/device diagnostics, records the Gradle test exit code correctly, restores font scale, and captures logcat/memory evidence even when instrumentation fails. Re-evaluate the next automatic run before treating this correction as validated.
+
 ## Physical-device validation
 
 Emulators are repeatable CI instruments, not hardware replicas. The following checks remain separate:
@@ -98,6 +128,8 @@ Emulators are repeatable CI instruments, not hardware replicas. The following ch
 Use the debug APK built from the exact branch SHA. No physical-device test may activate Device Owner, kiosk mode, VPN lockdown, or uninstall restrictions.
 
 ## Known baseline issues at the time this plan was added
+
+- **Ownership split:** the main iteration owns the wizard ActivityScenario race and repeatable CI proof. The Android 9 iteration owns the Safe Browsing provider/setting investigation and documenting actual protection.
 
 - Android 9 API 28 workflow runs #5 and #6 both failed in `LearningSitesBrowserBoundaryTest.safeBrowsingIsEnabledWhenTheActiveProviderSupportsIt`: the WebView Safe Browsing initialisation callback succeeded, but the newly created WebView reported the setting as disabled. This needs provider/API investigation; do not weaken the test or claim Safe Browsing is active.
 - Android 12 workflow runs #118 and #119 reached the emulator instrumentation stage and failed two `FirstRunSetupRegressionTest` methods: `wizardRechecksUnselectedRoleWhenReturningFromSystemSettings` and `wizardRechecksParentRoleWhenReturningFromSystemSettings`. The recorded lifecycle failure is an ActivityScenario attempt to observe a role-redirected Activity after it had already reached DESTROYED. The main development branch has a later helper fix, but it must not be copied into this branch without a separate, reviewed change.
