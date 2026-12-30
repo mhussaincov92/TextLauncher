@@ -36,6 +36,7 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocusable;
 import static androidx.test.espresso.matcher.ViewMatchers.isFocused;
+import static androidx.test.espresso.matcher.ViewMatchers.withHint;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -197,7 +198,7 @@ public final class GuardianTalkBackEmulatorTest {
                     .check(matches(isFocused()))
                     .perform(pressKey(KeyEvent.KEYCODE_ENTER));
 
-            onView(withText(R.string.parent_pin))
+            onView(withHint(R.string.parent_pin))
                     .check(matches(isDisplayed()));
             onView(withText(R.string.unlock)).check(matches(isDisplayed()));
         }
