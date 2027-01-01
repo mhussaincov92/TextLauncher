@@ -11,6 +11,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -187,6 +188,42 @@ public final class GuardianOfflineRecoveryStoreTest {
         } finally {
             parentStore.close();
         }
+    }
+
+    @Test
+    public void databaseIsCreatedInsideAndroidsNoBackupDirectory() {
+        store.getActiveCount(GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN);
+        File database = new File(context.getNoBackupFilesDir(), databaseName);
+        assertTrue("Recovery verifier database must be outside backup storage", database.isFile());
+    }
+
+    @Test
+    public void corruptDatabaseFailsClosedInsteadOfAuthorisingOrResettingState() throws Exception {
+        GuardianOfflineRecoveryCode.IssuedCode issued =
+                issue(GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN);
+        String code = issued.takeCodeForDisplay();
+        store.store(issued.getCredential());
+        store.close();
+
+        File database = new File(context.getNoBackupFilesDir(), databaseName);
+        try (FileOutputStream output = new FileOutputStream(database, false)) {
+            output.write("not a valid sqlite recovery database".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            output.getFD().sync();
+        }
+        store = newStore();
+
+        assertThrows(GuardianOfflineRecoveryStore.StoreException.class,
+                () -> store.consume(GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN, code));
+    }
+
+    @Test
+    public void duplicateVerifierBatchRollsBackEveryInsert() {
+        GuardianOfflineRecoveryCode.Credential credential =
+                issue(GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN).getCredential();
+
+        assertThrows(GuardianOfflineRecoveryStore.StoreException.class,
+                () -> store.storeAll(java.util.Arrays.asList(credential, credential)));
+        assertEquals(0, store.getActiveCount(GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN));
     }
 
     @Test
