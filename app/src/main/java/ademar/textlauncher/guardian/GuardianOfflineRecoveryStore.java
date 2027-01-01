@@ -203,7 +203,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
         requireChildRole();
         if (requestedAction == null || candidate == null) return false;
 
-        SQLiteDatabase db = getWritableDatabase();
+        SQLiteDatabase db = writableDatabaseOrFail();
         boolean transactionStarted = false;
         try {
             // beginTransaction() obtains SQLite's exclusive write transaction,
@@ -281,7 +281,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
         requireChildRole();
         if (action == null) throw new IllegalArgumentException("A recovery action is required");
 
-        SQLiteDatabase db = getWritableDatabase();
+        SQLiteDatabase db = writableDatabaseOrFail();
         boolean transactionStarted = false;
         try {
             db.beginTransaction();
