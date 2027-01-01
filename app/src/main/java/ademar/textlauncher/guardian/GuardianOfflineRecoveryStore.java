@@ -42,6 +42,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
     private static final String COLUMN_CREATED_AT = "created_at";
     private static final String COLUMN_CONSUMED_AT = "consumed_at";
 
+    private final Context appContext;
     private volatile boolean corruptionObserved;
 
     public GuardianOfflineRecoveryStore(Context context) {
@@ -51,6 +52,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
     /** Package-private database-name overload gives each instrumentation test an isolated file. */
     GuardianOfflineRecoveryStore(Context context, String databaseName) {
         super(applicationContext(context), databasePath(context, databaseName), null, DATABASE_VERSION);
+        this.appContext = applicationContext(context);
     }
 
     private static Context applicationContext(Context context) {
@@ -146,7 +148,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
             additions.put(action, additions.containsKey(action) ? additions.get(action) + 1 : 1);
         }
 
-        SQLiteDatabase db = getWritableDatabase();
+        SQLiteDatabase db = writableDatabaseOrFail();
         boolean transactionStarted = false;
         try {
             db.beginTransaction();
@@ -310,7 +312,7 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
     public synchronized int getActiveCount(GuardianOfflineRecoveryCode.Action action) {
         requireChildRole();
         if (action == null) throw new IllegalArgumentException("A recovery action is required");
-        SQLiteDatabase db = getReadableDatabase();
+        SQLiteDatabase db = readableDatabaseOrFail();
         try {
             verifyDatabaseIntegrity(db);
             assertNoCorruption();
@@ -363,8 +365,32 @@ public final class GuardianOfflineRecoveryStore extends SQLiteOpenHelper {
         assertNoCorruption();
     }
 
+    private SQLiteDatabase writableDatabaseOrFail() {
+        try {
+            SQLiteDatabase db = getWritableDatabase();
+            assertNoCorruption();
+            return db;
+        } catch (StoreException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
+            throw new StoreException("Recovery database could not be opened; no action is authorised", failure);
+        }
+    }
+
+    private SQLiteDatabase readableDatabaseOrFail() {
+        try {
+            SQLiteDatabase db = getReadableDatabase();
+            assertNoCorruption();
+            return db;
+        } catch (StoreException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
+            throw new StoreException("Recovery database could not be opened; no action is authorised", failure);
+        }
+    }
+
     private void requireChildRole() {
-        GuardianPreferences preferences = new GuardianPreferences(getContext());
+        GuardianPreferences preferences = new GuardianPreferences(appContext);
         if (preferences.getInstallRole(false) != GuardianInstallRole.Role.CHILD) {
             throw new StoreException("Offline recovery credentials are available only on the Child installation");
         }
