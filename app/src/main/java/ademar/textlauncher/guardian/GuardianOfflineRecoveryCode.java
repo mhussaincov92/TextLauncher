@@ -5,7 +5,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Arrays;
-import java.util.Locale;
 
 /**
  * Generates and verifies high-entropy, action-scoped offline recovery codes.
@@ -147,6 +146,7 @@ public final class GuardianOfflineRecoveryCode {
 
         // Drop local copies as soon as the object holding the one display string exists.
         Arrays.fill(secret, (byte) 0);
+        Arrays.fill(salt, (byte) 0);
         Arrays.fill(verifier, (byte) 0);
         return new IssuedCode(printable, credential);
     }
@@ -189,16 +189,17 @@ public final class GuardianOfflineRecoveryCode {
     }
 
     private static String normalise(String candidate) {
-        String upper = candidate.toUpperCase(Locale.ROOT);
-        StringBuilder compact = new StringBuilder(upper.length());
-        for (int i = 0; i < upper.length(); i++) {
-            char value = upper.charAt(i);
-            if (value == '-' || value == ' ' || value == '\t'
-                    || value == '\r' || value == '\n') {
+        StringBuilder compact = new StringBuilder(candidate.length());
+        for (int i = 0; i < candidate.length(); i++) {
+            char raw = candidate.charAt(i);
+            if (raw == '-' || raw == ' ' || raw == '\t'
+                    || raw == '\r' || raw == '\n') {
                 continue;
             }
-            // Accept ASCII only. Avoid Unicode lookalikes in recovery credentials.
-            if (value > 0x7f) return null;
+            // Reject non-ASCII BEFORE case conversion so Unicode lookalikes
+            // cannot fold into a valid ASCII recovery character.
+            if (raw > 0x7f) return null;
+            char value = raw >= 'a' && raw <= 'z' ? (char) (raw - ('a' - 'A')) : raw;
             compact.append(value);
         }
         return compact.toString();

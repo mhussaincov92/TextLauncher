@@ -124,7 +124,7 @@ public final class GuardianOfflineRecoveryCodeTest {
                 issued.getCredential(),
                 GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN,
                 code + "A"));
-        assertFalse(GuardianOfflineRecoveryCode.matches(
+        assertTrue(GuardianOfflineRecoveryCode.matches(
                 issued.getCredential(),
                 GuardianOfflineRecoveryCode.Action.RESET_PARENT_PIN,
                 code));
